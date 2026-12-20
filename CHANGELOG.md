@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.1.3
+
+- Add `verify_session` to check a TES session download offline with published Record of Trust files. Records at commissioning row 97 or later must carry valid Ed25519 and SLH-DSA-SHA2-128s signatures; earlier records keep their original checks.
+
+- `verify_session` checks sessions signed after the second published change of purpose. The checker now holds an ordered list of those changes and applies each one from its own row onward. Earlier sessions keep their results.
+
+- `verify_session` checks the answer readings a record carries against the rows the record says they came from. A match adds the line `PASS: ANSWER READINGS MATCH RECORDED ROWS`. A mismatch is refused with `ANSWER_ROW`, `ANSWER_LINK` or `ANSWER_VALUE`. A turn answered directly may now carry a reading.
+
+- The session checker reads three fields on a recorded answer attempt. `lead_screen` marks an attempt that failed the opening-sentence screen. `reason` may say only that a second draft did not fit. `quote_miss` gives the source, hash and lengths for a quote that was not found in its source. A record that uses any of them in another form is refused.
+
+- The receipt builders refuse an `issued_at` that cannot exist, such as `2026-02-30` or hour 24, as telos-verify does. Version 0.1.2 checked only the format.
+
+- `verify_receipt` directs users who pass a TES signed-session download to the session verification guide. The envelope check still returns `match: false`.
+
+- `verify_receipt` reports a digest mismatch without attributing it to a change in the payload. The README clarifies native signature coverage and links to the unsigned receipt format and TES session verification guide.
+
+## 0.1.2
+
 - `build_receipt` and `build_action_receipt` refuse inputs telos-verify fails on `telos/0.1-unsigned`: verdicts outside `ACTION_VERDICTS`, numbers outside the canonical domain, empty `pa_id` or score labels, unpaired surrogates (a surrogate pair is accepted), `issued_at` not in RFC 3339 date-time format (a format check; calendar values are not validated), non-`str` envelope members. Errors name the verifier check id. New public names `ACTION_VERDICTS`, `MAX_SAFE_INT`. `compute_integrity_hash` and `verify_receipt` are unchanged.
 - README: install section; telos-verify named as the verifier (the old link to a non-public repository is removed); the float rule no longer claims ECMAScript equivalence; signing is described as a separate contract version; native-v2 receipts are identified.
 

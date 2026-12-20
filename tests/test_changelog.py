@@ -1,12 +1,20 @@
-"""The Unreleased changelog entry describes the build-time refusals this change adds."""
-
+"""Keep the release notes with the source version that introduced each change."""
 from pathlib import Path
 
-CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
+from telos_receipt import __version__
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_unreleased_entry_names_the_build_time_refusals():
-    text = CHANGELOG.read_text(encoding="utf-8")
-    assert "## Unreleased" in text
-    unreleased = text.split("## Unreleased", 1)[1].split("\n## ", 1)[0]
-    assert "`build_receipt` and `build_action_receipt` refuse" in unreleased
+def test_release_notes_and_distribution_version():
+    assert __version__ == "0.1.3"
+    assert f'version = "{__version__}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    notes = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## Unreleased\n", 1)[1]
+    unreleased, releases = notes.split("\n## 0.1.3\n", 1)
+    current, older = releases.split("\n## 0.1.2\n", 1)
+    previous = older.split("\n## ", 1)[0]
+    for change in ("verify_session", "digest mismatch", "`lead_screen`", "`reason`", "`quote_miss`",
+                   "second published change of purpose", "`ANSWER_LINK`", "`2026-02-30`"):
+        assert change in current and change not in unreleased and change not in previous
+    builders = "`build_receipt` and `build_action_receipt` refuse"
+    assert builders in previous and builders not in current and builders not in unreleased

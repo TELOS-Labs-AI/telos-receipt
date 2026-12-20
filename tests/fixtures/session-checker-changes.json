@@ -1,0 +1,325 @@
+{
+ "slh_dsa.py": {
+  "live_sha256": "56db42ff7a8a58933d4c1e3d0810a0e10c4332b6d5057d98147ff68a33955b74",
+  "common_sha256": "56db42ff7a8a58933d4c1e3d0810a0e10c4332b6d5057d98147ff68a33955b74",
+  "changes": []
+ },
+ "verify_bundle.py": {
+  "live_sha256": "faa01a3174583a875371327b2d2ab0c7a2b5e3e4a35d75f3457f45cfaec3d723",
+  "common_sha256": "e5793d4e5d1fe4eebd28928d03539f967adf161ffa98e07bc9d38cd447844deb",
+  "changes": [
+   {
+    "why": "comment",
+    "line": 35,
+    "sdk": [
+     "# These v2 messages and rule IDs mirror the tables used by the session page."
+    ],
+    "live_line": 35,
+    "live_lines": 2,
+    "live_sha256": "bccf6fda1f28c13d3abb60dc726be0c0d85ceb9cc211b32127e9ab1e6c5f1703"
+   },
+   {
+    "why": "comment",
+    "line": 42,
+    "sdk": [
+     "    (None, None): \"The policy result is unavailable here.\",",
+     "    # The runtime can decline a call when the policy check is unavailable."
+    ],
+    "live_line": 43,
+    "live_lines": 2,
+    "live_sha256": "5c6874c2909a1820d093d7ddbd73ef2b8cc09745272c7600683f1ad6ce7df3f4"
+   },
+   {
+    "why": "comment",
+    "line": 48,
+    "sdk": [
+     "# Each gap has singular and plural forms describing what is unavailable in the supplied projection."
+    ],
+    "live_line": 49,
+    "live_lines": 2,
+    "live_sha256": "50bbe8bc8b99022359008170e43bfc4a347de3a4a5b512f52246c1d64762f903"
+   },
+   {
+    "why": "comment",
+    "line": 69,
+    "sdk": [
+     "# For a /2 download, the bounded read still applies. Only the header is inspected here.",
+     "# verify_session_record.py checks its contents and attestation."
+    ],
+    "live_line": 71,
+    "live_lines": 2,
+    "live_sha256": "97f6f333e46365bbcb53cfecda6e8aebbde9401ee318a18ee3a3f287fe70354b"
+   },
+   {
+    "why": "comment",
+    "line": 233,
+    "sdk": [
+     "ATTEMPT_RULES = DIRECT_RULES | {\"bad_lead_count\", \"lead_render_invalid\", \"lead_screen\"}",
+     "REGENERATE_TOO_LONG = \"regenerate_too_long\"   # the only recorded reason: a second draft did not fit"
+    ],
+    "live_line": 235,
+    "live_lines": 2,
+    "live_sha256": "477c4d46085133f7ce89f8a6cd1fa4b36bd8ca6de52910c8d73b7580a2a72484"
+   },
+   {
+    "why": "comment",
+    "line": 237,
+    "sdk": [
+     "QUOTE_MISS_KEYS = {\"sid\", \"quote_sha256\", \"quote_len\", \"longest_match\"}"
+    ],
+    "live_line": 239,
+    "live_lines": 1,
+    "live_sha256": "f05440aa136220af65b0d20c6e3a79bab9077d7af81ea025bf42fac83743b221"
+   },
+   {
+    "why": "comment",
+    "line": 241,
+    "sdk": [
+     "    \"\"\"Allow quote_miss only on a quote_not_in_source attempt, exactly the four values: a non-empty sid, a 64 hex"
+    ],
+    "live_line": 243,
+    "live_lines": 1,
+    "live_sha256": "5abecd11821d7a6ed0a7a5439f062a741f14bf5b13ba685fa2b44e85c92dddd4"
+   },
+   {
+    "why": "comment",
+    "line": 243,
+    "sdk": [
+     "    earlier row shape.\"\"\""
+    ],
+    "live_line": 245,
+    "live_lines": 1,
+    "live_sha256": "b11e906590256f445d6c77334804ccae5fcc5768e9cc11a8b310676b1a6ebaf1"
+   },
+   {
+    "why": "comment",
+    "line": 257,
+    "sdk": [
+     "    \"\"\"An attempt's rule is in the closed set; a lead-screen attempt was evaluated (a candidate)"
+    ],
+    "live_line": 259,
+    "live_lines": 1,
+    "live_sha256": "da3f3c828ff375cda9ba51c179698a570c62acc7a1086b7fc0d216b0bc496f21"
+   },
+   {
+    "why": "comment",
+    "line": 261,
+    "sdk": [
+     "    need(\"reason\" not in attempt or (attempt[\"reason\"] == REGENERATE_TOO_LONG and rule == \"lead_screen\"))"
+    ],
+    "live_line": 263,
+    "live_lines": 1,
+    "live_sha256": "4a65f15469c8de86169e0f2ac14b6d2eb7aac31b4aba5e70c17e900cf3a0d99a"
+   },
+   {
+    "why": "comment",
+    "line": 365,
+    "sdk": [
+     "    screened = type(r[\"checks\"]) is dict and \"lead_screen\" in r[\"checks\"]   # a lead-screen refusal that fell back to quotes"
+    ],
+    "live_line": 367,
+    "live_lines": 1,
+    "live_sha256": "652fc2d1589372ca6821d0e194c8ae848d1589d484d874bc6881bd481cfb2c5e"
+   },
+   {
+    "why": "comment",
+    "line": 1001,
+    "sdk": [
+     "    \"\"\"Check the carried answer_observations rows and per-turn answer_reading bindings.\"\"\""
+    ],
+    "live_line": 1003,
+    "live_lines": 1,
+    "live_sha256": "00bee076c6dfbbfdeab5714ccc1b1eafa5e4eb40f77aa28a4f74550487bce634"
+   },
+   {
+    "why": "comment",
+    "line": 1114,
+    "sdk": [
+     "        # producer=\"page_direct_call\" iff direct turn; native closed set kept"
+    ],
+    "live_line": 1116,
+    "live_lines": 1,
+    "live_sha256": "eb4ee803f28aa838d25564fc4092710359b37f220b6c62d9fe5bf2ad685aa4f4"
+   },
+   {
+    "why": "comment",
+    "line": 1120,
+    "sdk": [
+     "        # Anchor, calibration, applied (boolean False), status measured, error null, valid embedder_id"
+    ],
+    "live_line": 1122,
+    "live_lines": 1,
+    "live_sha256": "b113c18ea44a9371b66e322120d8d4609b8546f981416b8faaff09c8ebca1afa"
+   },
+   {
+    "why": "comment",
+    "line": 1136,
+    "sdk": [
+     "        # answer_reading purpose/scope equal row's answer_fidelity at stated precision 6"
+    ],
+    "live_line": 1138,
+    "live_lines": 1,
+    "live_sha256": "c1b423805e887e51fdb14ec4afc75aaa3d42b7eab8b4de68ba51a56350f25eeb"
+   },
+   {
+    "why": "comment",
+    "line": 1145,
+    "sdk": [
+     "        # turn_id, question_commitment, session_id match turn's question row & screen note"
+    ],
+    "live_line": 1147,
+    "live_lines": 1,
+    "live_sha256": "5a079e06723481d74a7e7f8e4a3e27294090b03c28e75dbdb63da232f4a240f9"
+   },
+   {
+    "why": "comment",
+    "line": 1167,
+    "sdk": [
+     "        # rendered_answer_sha256 matches pointer (native) or outcome + screen_note (direct)"
+    ],
+    "live_line": 1169,
+    "live_lines": 1,
+    "live_sha256": "99a13cfd61b3b43c45162d458bb481baea8c0edb7de86390aad61c75c62903fe"
+   },
+   {
+    "why": "comment",
+    "line": 1184,
+    "sdk": [
+     "    # No answer row is unused"
+    ],
+    "live_line": 1186,
+    "live_lines": 1,
+    "live_sha256": "389d5072913f4cb5354af80a761fde9d426ebb6f27e14c471be8caa66d30e8bd"
+   },
+   {
+    "why": "comment",
+    "line": 1189,
+    "sdk": [
+     "    # CUTOFF must cover answer_observations.jsonl when answer rows are carried"
+    ],
+    "live_line": 1191,
+    "live_lines": 1,
+    "live_sha256": "6c9be9a50e0a66e61fa8db0a8496807fc7fae08eab9c9293d64ffb975d04da00"
+   },
+   {
+    "why": "comment",
+    "line": 1315,
+    "sdk": [
+     "                         | ({'reason'} if type(attempt) is dict and 'reason' in attempt else set())",
+     "                         | ({'quote_miss'} if type(attempt) is dict and 'quote_miss' in attempt else set()))"
+    ],
+    "live_line": 1317,
+    "live_lines": 2,
+    "live_sha256": "831b1ae15f40556840b7010d235fffed09efa819537f8bb07d80c62861a99c44"
+   },
+   {
+    "why": "comment",
+    "line": 1322,
+    "sdk": [
+     "                    quote_miss(attempt)",
+     "                    # A regenerate not sent is the sole declared attempt (index 0 follows from the count and the"
+    ],
+    "live_line": 1324,
+    "live_lines": 2,
+    "live_sha256": "6ec7491c39382630751af98887a50b703cf922855c3ba13fbfe11d33d6f00cb7"
+   },
+   {
+    "why": "comment",
+    "line": 1329,
+    "sdk": [
+     "                if t['attempts'] and len(t['attempts']) == row['n_attempts']:   # the outcome's screen is the final attempt's"
+    ],
+    "live_line": 1331,
+    "live_lines": 1,
+    "live_sha256": "5fe882e4b99520dd2bab9dad109d1732440b9ae599360b2013dedc8bbf944a0e"
+   },
+   {
+    "why": "comment",
+    "line": 1332,
+    "sdk": [
+     "                    # A regenerate not sent is recorded on the final attempt only; a final first-call hit says why",
+     "                    # No reason before another attempt follows from the sole-attempt rule above (n_attempts == 1)"
+    ],
+    "live_line": 1334,
+    "live_lines": 2,
+    "live_sha256": "b3a757a18e57c4ead891eaf8297389752e7729b4573796f37bcb311653224482"
+   }
+  ]
+ },
+ "verify_session_record.py": {
+  "live_sha256": "ea64de8fbdeda9542c98be39999c1d8e20a10e0bd6c91a6afa545f18986cf7b7",
+  "common_sha256": "cb392a6f14ddb2009c4a6018e7e5e3abefb3e458f11e11bcaa13c957e577a7da",
+  "changes": [
+   {
+    "why": "relying party",
+    "line": 65,
+    "sdk": [
+     "# The decision RP comes from the pinned amendment in force in the supplied chain."
+    ],
+    "live_line": 65,
+    "live_lines": 1,
+    "live_sha256": "29a19bc70520db64e1d11ccd740ef90aae3f314ea69c95c6f28dd5baeee1a4bb"
+   },
+   {
+    "why": "companion digest",
+    "line": 71,
+    "sdk": [
+     "V1_COMPANION_SHA256 = \"010686fc5199b2f57cb30feaa8ecf7120a6905f5cdda3e063b533d8002a58ea7\""
+    ],
+    "live_line": 71,
+    "live_lines": 1,
+    "live_sha256": "51a2839367e1d7caefbc0cfc40c338ef5e1dcc71ead1888db1dcb20dec409c56"
+   },
+   {
+    "why": "relying party",
+    "line": 469,
+    "sdk": [
+     "def check_decision_receipt(row, trust, expected_rp):"
+    ],
+    "live_line": 469,
+    "live_lines": 1,
+    "live_sha256": "ea655bc0abafbf43ac3369a28dacda1c3b093a46aa0de04a406abd754196db46"
+   },
+   {
+    "why": "relying party",
+    "line": 474,
+    "sdk": [
+     "         and _text(expected_rp) and receipt[\"rp_id\"] == expected_rp and receipt[\"telos_mutated\"] is False"
+    ],
+    "live_line": 474,
+    "live_lines": 1,
+    "live_sha256": "034bba7bf9e073857a139725c88e84ab54db33ef6abe35740655f4da131c559f"
+   },
+   {
+    "why": "relying party",
+    "line": 865,
+    "sdk": [
+     "        expected_rp = None"
+    ],
+    "live_line": 865,
+    "live_lines": 0,
+    "live_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "why": "relying party",
+    "line": 877,
+    "sdk": [
+     "                expected_rp = entry[\"maker_evidence\"][\"authorization_receipt\"][\"rp_id\"]"
+    ],
+    "live_line": 876,
+    "live_lines": 0,
+    "live_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "why": "relying party",
+    "line": 890,
+    "sdk": [
+     "                check_decision_receipt(entry, trust, expected_rp)"
+    ],
+    "live_line": 888,
+    "live_lines": 1,
+    "live_sha256": "2e6a84f1bf919456d7cdd3fff939378d336b9b735bbebeda527e9cc68c7896dc"
+   }
+  ]
+ }
+}
