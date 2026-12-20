@@ -230,14 +230,26 @@ def test_paired_surrogate_key_that_repeats_a_key_once_parsed_is_refused():
         build_receipt("note", {PAIR: 1, "\U0001f600": 2}, "demo-agent", issued_at=ISSUED)
 
 
-def test_issued_at_check_is_described_as_a_format_check():
-    # The check is the verifier's format regex; it does not validate calendar
-    # values, and neither the message nor the docstring may claim it does.
-    r = build_receipt("note", {"v": 1}, "demo-agent", issued_at="2026-02-30T00:00:00Z")
-    assert r["issued_at"] == "2026-02-30T00:00:00Z"
-    with pytest.raises(ValueError, match="RFC 3339 date-time format") as e:
-        build_receipt("note", {"v": 1}, "demo-agent", issued_at="yesterday")
-    assert "calendar" in str(e.value)
+@pytest.mark.parametrize("issued_at", [
+    "2026-02-28T00:00:00Z", "2028-02-29T00:00:00Z", "2026-12-31T23:59:60Z", "2026-11-14T00:00:00.5+23:59",
+])
+def test_issued_at_accepts_a_real_date_and_time(issued_at):
+    assert build_receipt("note", {"v": 1}, "demo-agent", issued_at=issued_at)["issued_at"] == issued_at
+
+
+@pytest.mark.parametrize("issued_at", [
+    "2026-02-30T00:00:00Z", "2026-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-11-00T00:00:00Z", "0000-01-01T00:00:00Z",
+    "2026-11-14T24:00:00Z", "2026-11-14T00:60:00Z", "2026-11-14T00:00:61Z",
+    "2026-11-14T00:00:00+24:00", "2026-11-14T00:00:00-05:60", "yesterday",
+])
+def test_issued_at_refuses_an_impossible_date_or_time(issued_at):
+    # One impossible part at a time; telos-verify reports TV-SCHEMA-001 for each.
+    with pytest.raises(ValueError, match="TV-SCHEMA-001: `issued_at` must be an RFC 3339 date-time") as e:
+        build_receipt("note", {"v": 1}, "demo-agent", issued_at=issued_at)
+    assert "real calendar date and clock time" in str(e.value)
+
+
+def test_issued_at_rule_is_described_in_the_docstring():
     doc = " ".join(build_receipt.__doc__.split())
-    assert "`issued_at` must match the RFC 3339 date-time format" in doc
-    assert "must be an RFC 3339 date-time" not in doc
+    assert "`issued_at` must be an RFC 3339 date-time with a zone, a real calendar date and a real clock time" in doc
+    assert "not validated" not in doc

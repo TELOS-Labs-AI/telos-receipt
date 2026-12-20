@@ -1,0 +1,293 @@
+{
+  "canonical": {
+    "action_sha256": "06801e13b11cab1ea05e6ae9522ba83ae48b8a441be16f6ffc78bff376c619a0",
+    "addendum_sha256": "7b9c754e778023ebfdd3343d5aacf12845eadbbdc0eb79429ffb129e4dbde3e0",
+    "agent_id": "redacted:sha256:2d7c3bcb2a7b6f71e28bd1fd00bf1488858d2d61f9f11ff87346d948ee745244",
+    "authority_class": "redacted:sha256:7570ac2d0f15a9b530646d7082010cef6553bb0a63ccb44070452302c22f2c61",
+    "authority_source": "redacted:sha256:f33fa760b2353e1a6ae0ae49c2dd3e289113f20b687439f9f1daa60ea7d180f3",
+    "authorization_receipt_id": "authz_7c3e905b2ce7ddbd",
+    "authorization_receipt_sha256": "5f41dc99984604c45c974754a2cdf0bfd45759bf6ec426be1256037f1ac9b055",
+    "event_type": "redacted:sha256:751d617d6fb13fc5c1cc145cfd2ff8462188754cf0e7529470e3574efa6fcde1",
+    "field_commissioning_18_1": "389fc9feba87a2d50811362f51555ac06e726f77a5242e867957862a87a7ff63",
+    "field_commissioning_18_2": "976ce378f682b6e5bff3ea374e725c5e54690924574d8f70a829d12480748ae0",
+    "field_commissioning_18_3": "PA_AMENDMENT",
+    "maker_evidence": {
+      "action_sha256": "06801e13b11cab1ea05e6ae9522ba83ae48b8a441be16f6ffc78bff376c619a0",
+      "authorization_receipt": {
+        "assertion_id": "",
+        "assertion_replay_key_sha256": "7b56f96db7f8a1bc5b2005f161cdcc4973afd554f74330b6adcfc90b055527f8",
+        "authenticator_data_sha256": "ad8e86c666018e4a1149373ee9403df012c2793bc2551d53f236766d1c51453b",
+        "authority_class": 4,
+        "authorization_receipt_emission_external_effect": false,
+        "authorization_receipt_id": "authz_7c3e905b2ce7ddbd",
+        "candidate_credential_id": "candcred_2e82f9d3eefd1435",
+        "chain_appended": false,
+        "challenge_sha256": "f203beb8fd20d96eeb8936ea75469ee68b65c2abec3d09877190e27b1123c938",
+        "client_data_json_sha256": "4d5766dbeeb41a6d170f09c4eaf7a6a6e46f47c76cc034a351ffb82bcf3b1d70",
+        "command_id": "cmd_d7f7abb6a6610bf3",
+        "consumer_acceptance_status": "ACCEPT_FOR_EXACT_PAYLOAD",
+        "credential_id_hash": "49e5bcf1da0ef8adf7ec4d31fca637516297f95c985fcc6660ef432cd404131b",
+        "cross_origin": false,
+        "customer_facing_feature": "verified_human_operator_approval_receipts",
+        "decision_block_sha256": "5536b830ccc84565344382207e17aed38cd607eabf42ec92ef95bc20464af374",
+        "decision_slug": "redacted:sha256:7d45139f24fe6dd435f5a38616294a5e1bb79a0ca3869fe1c29ec29a4f7075d8",
+        "escalation_reason": {
+          "keys": null,
+          "redacted": true,
+          "sha256": "2c3ab9f2b15ad17ba2ddd7bed6a03bee7a9af10a1a73230b022052299789171e"
+        },
+        "escalation_type": "override",
+        "expires_at_utc": "2026-10-27T22:03:28.862005Z",
+        "governance_runtime_mode": "active_control",
+        "not_telegram_authority": true,
+        "operator_authority_gate": true,
+        "origin": "redacted:sha256:8144348e1163a9927f1bc0fa70e25b116801fc19ea33fb499032f955baf33eaf",
+        "payload_canonical_json_sha256": "06801e13b11cab1ea05e6ae9522ba83ae48b8a441be16f6ffc78bff376c619a0",
+        "payload_display_text_sha256": "redacted:sha256:3c6c9ad933d31eeef82b8b57de90af9460e2ebff5278639956af458361a661dd",
+        "policy_verdict": "ESCALATE",
+        "public_key_cose_sha256": "ea457a114558cc529f1a10170d994d0e7a79ebe54750ffd1b237b6e1d5f9d080",
+        "receipt_id": "authz_7c3e905b2ce7ddbd",
+        "receipt_profile": "redacted:sha256:e9a37ee16eb516a450e45717d6b76ec035abf80fc6b460fda371be3595d2fb88",
+        "receipt_sha256": "5f41dc99984604c45c974754a2cdf0bfd45759bf6ec426be1256037f1ac9b055",
+        "replay_protected": true,
+        "rp_id": "redacted:sha256:e31446fde73d2d80510f6f278bceb76cad2608ba23e1a3ef347b0c99e212cd80",
+        "semantic_escalation_context": {
+          "keys": [
+            "approval_effect",
+            "escalated_item",
+            "escalation_type",
+            "operator_prompt",
+            "policy_verdict",
+            "reason",
+            "requested_effect",
+            "risk_tier",
+            "target"
+          ],
+          "redacted": true,
+          "sha256": "7bcafc75734885ef30e5af4f77a76c7dd65c85e304cef2092131b4ee2159686a"
+        },
+        "sign_count": 0,
+        "signature_sha256": "382b040a391b9b1d3a26f738cf242cea002068956f82ab58a9dcdf1a18414fcb",
+        "suspended_action_id": "sact_663fc45cacc99759",
+        "telegram_authority": false,
+        "telegram_context_id": "",
+        "telos_mutated": false,
+        "user_presence_verified": true,
+        "user_verification_verified": true,
+        "verified": true,
+        "verified_at_utc": "2026-10-27T21:36:17.952761Z",
+        "verifier_result": "ACCEPT_FOR_EXACT_PAYLOAD",
+        "ward_commissioned": false
+      },
+      "consumer_verify": {
+        "accepted": true,
+        "authorization_receipt_id": "authz_7c3e905b2ce7ddbd",
+        "chain_appended": false,
+        "command_id": "cmd_d7f7abb6a6610bf3",
+        "credential_id_hash": "49e5bcf1da0ef8adf7ec4d31fca637516297f95c985fcc6660ef432cd404131b",
+        "customer_facing_feature": "verified_human_operator_approval_receipts",
+        "decision_block_sha256": "5536b830ccc84565344382207e17aed38cd607eabf42ec92ef95bc20464af374",
+        "escalation_reason": "Authorize Witness signing and one commissioning row 18 append only: amendment of the TES purpose-reference file previously bound by commissioning row 16, SHA-256 1500442c31233411b75305392517adfd2ee95a05e15f31989fd79f5eb4115498, changing only source_fidelity.manifest_sha256 to 143cf282c9ca78d6900cffb154a5297a9b5638c2b9100575cdd343806756f4ff. All other fields of that purpose-reference file remain unchanged. No ratification of the separate proposed observer reference, runtime activation or public release.",
+        "escalation_type": "override",
+        "governance_runtime_mode": "active_control",
+        "operator_authority_gate": true,
+        "payload_canonical_json_sha256": "06801e13b11cab1ea05e6ae9522ba83ae48b8a441be16f6ffc78bff376c619a0",
+        "policy_verdict": "ESCALATE",
+        "semantic_escalation_context": {
+          "approval_effect": "Authorize Witness signing and one commissioning row 18 append only: amendment of the TES purpose-reference file previously bound by commissioning row 16, SHA-256 1500442c31233411b75305392517adfd2ee95a05e15f31989fd79f5eb4115498, changing only source_fidelity.manifest_sha256 to 143cf282c9ca78d6900cffb154a5297a9b5638c2b9100575cdd343806756f4ff. All other fields of that purpose-reference file remain unchanged. No ratification of the separate proposed observer reference, runtime activation or public release.",
+          "escalated_item": "redacted:sha256:e80686cb24f483930b39a4aac9767cf6d5fa05cb4608041a78910b379793647a",
+          "escalation_type": "override",
+          "operator_prompt": "Authorize Witness signing and one commissioning row 18 append only: amendment of the TES purpose-reference file previously bound by commissioning row 16, SHA-256 1500442c31233411b75305392517adfd2ee95a05e15f31989fd79f5eb4115498, changing only source_fidelity.manifest_sha256 to 143cf282c9ca78d6900cffb154a5297a9b5638c2b9100575cdd343806756f4ff. All other fields of that purpose-reference file remain unchanged. No ratification of the separate proposed observer reference, runtime activation or public release.",
+          "policy_verdict": "ESCALATE",
+          "reason": "Authorize Witness signing and one commissioning row 18 append only: amendment of the TES purpose-reference file previously bound by commissioning row 16, SHA-256 1500442c31233411b75305392517adfd2ee95a05e15f31989fd79f5eb4115498, changing only source_fidelity.manifest_sha256 to 143cf282c9ca78d6900cffb154a5297a9b5638c2b9100575cdd343806756f4ff. All other fields of that purpose-reference file remain unchanged. No ratification of the separate proposed observer reference, runtime activation or public release.",
+          "requested_effect": "redacted:sha256:45ef36f00263788a562f34bb0bb70880fd137b9b79bd2ea46a14b1e6de05c351",
+          "risk_tier": "redacted:sha256:8d1927b565d46945948363ff926045079b7c260c07ede8761e1d8aaee0898ab7",
+          "target": "commissioning_chain_row18"
+        },
+        "suspended_action_id": "sact_663fc45cacc99759",
+        "telegram_authority": false,
+        "telos_mutated": false,
+        "verifier_result": "ACCEPT_FOR_EXACT_PAYLOAD"
+      },
+      "profile": "redacted:sha256:19e127c9961081951ddcb08837cfb63d4de135baa884c301f3e0191694616718",
+      "suspended_action": {
+        "action": {
+          "keys": [
+            "executions_allowed",
+            "operation",
+            "pins"
+          ],
+          "redacted": true,
+          "sha256": "226685fb965e19de3b25cae7ce6c810ae0e50280fbe3f475a6833baac22f989d"
+        },
+        "agent_claimed_context": {
+          "keys": [],
+          "redacted": true,
+          "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        },
+        "agent_id": "redacted:sha256:5e934f48d16654e812393366c951267a17c21f0836d16eba15dedad47784e0f5",
+        "approved_at_utc": "2026-10-27T21:36:17.952761Z",
+        "audit_events": [
+          {
+            "at_utc": "2026-10-27T21:36:17.952771Z",
+            "status": "approved",
+            "updates": {
+              "approved_at_utc": "2026-10-27T21:36:17.952761Z",
+              "authorization_receipt_id": "authz_7c3e905b2ce7ddbd"
+            }
+          }
+        ],
+        "authorization_receipt_id": "authz_7c3e905b2ce7ddbd",
+        "command_id": "cmd_d7f7abb6a6610bf3",
+        "created_at_utc": "2026-10-27T21:33:28.862076Z",
+        "execution_id": null,
+        "expires_at_utc": "2026-10-27T22:03:28.862005Z",
+        "nonce_sha256": "c3c4f8e52bdb431ebda9f37da87f7fbded416ffb33574206f4a2703152b7bb48",
+        "operator_scope": "redacted:sha256:df68e2fd9bd50996d59c6483bd4abbbd88d20cdddf22de169fe514a1d8a81713",
+        "payload_canonical_json_sha256": "06801e13b11cab1ea05e6ae9522ba83ae48b8a441be16f6ffc78bff376c619a0",
+        "policy_verdict": "ESCALATE",
+        "policy_version": "pa_display_r2_immutable_body_v1",
+        "required_approval_count": 1,
+        "required_authority_class": 4,
+        "risk_tier": "redacted:sha256:9ac1cb4acfd6cb2733946a36cfc3f548ffcbcf0a3a3365f01525e414a58b4a3f",
+        "semantic_escalation_context": {
+          "keys": [
+            "approval_effect",
+            "escalated_item",
+            "escalation_type",
+            "operator_prompt",
+            "policy_verdict",
+            "reason",
+            "requested_effect",
+            "risk_tier",
+            "target"
+          ],
+          "redacted": true,
+          "sha256": "7bcafc75734885ef30e5af4f77a76c7dd65c85e304cef2092131b4ee2159686a"
+        },
+        "status": "approved",
+        "suspended_action_id": "sact_663fc45cacc99759",
+        "target": "commissioning_chain_row18",
+        "tenant_id": "telos",
+        "tool": "redacted:sha256:b50316b60f6bc12e64f81240706e7a7495c880868f37675f0744952bde8a9d7d"
+      }
+    },
+    "parent_hash": "8c21365af365f0bf00f7eb7bf68fb25286f8f39bdfcaccacb04574475c9b5ec7",
+    "public_fingerprint": "12f4de3b7a839ce3c665deaff1922916fa39a52bbe239098662d440a283aaddf",
+    "role": "Witness",
+    "signature_envelope": {
+      "alg": "Ed25519",
+      "public_key_raw_hex": "6698796ab058e76d699cf2d3628ed66f35014c7278f16042b6226207b1ecb8ee",
+      "signature_hex": "09b59be03dbead54d7c4829e5113588690b53b07d0357da556d80166b8b2ceb53c52630f3bde832ea5e0d4d7d5db6459edc1542f49b3940c51f9cecdcff4020f",
+      "signed_message": "this_hash_ascii"
+    },
+    "signature_scope": "redacted:sha256:6dec48854c3feadec9bc85c65183da5f73ff07bd48c3667bac437ccbfdf5ad99",
+    "signer": "redacted:sha256:8379b4dfef6ed09931ce712eb393e90c9e18e12298678573449aafc1980f3817",
+    "source_candidate_sha256": "389fc9feba87a2d50811362f51555ac06e726f77a5242e867957862a87a7ff63",
+    "status": "executed",
+    "this_hash": "a6f569c47cddae4a6306c4d6ee019d80a7bc566e67bf84a4c9df3b2a0ee5bc05",
+    "timestamp": "2026-10-27T21:36:18Z"
+  },
+  "chain": "commissioning",
+  "content_binding": "declared",
+  "hash_rule": "SHA256 of UTF-8 json.dumps(row minus [signature_envelope, this_hash], sort_keys=True, separators=(\",\", \":\"), ensure_ascii=(\"root_algorithm\" in row), allow_nan=False); no trailing newline",
+  "parent_hash": "8c21365af365f0bf00f7eb7bf68fb25286f8f39bdfcaccacb04574475c9b5ec7",
+  "path": "entries/commissioning/18.json",
+  "public_form": "redacted",
+  "recorded_at": "2026-10-27T21:36:18Z",
+  "redacted_fields": [
+    [
+      "@wrapper",
+      "schema"
+    ],
+    [
+      "agent_id"
+    ],
+    [
+      "authority_class"
+    ],
+    [
+      "authority_source"
+    ],
+    [
+      "event_type"
+    ],
+    [
+      "maker_evidence",
+      "authorization_receipt",
+      "decision_slug"
+    ],
+    [
+      "maker_evidence",
+      "authorization_receipt",
+      "origin"
+    ],
+    [
+      "maker_evidence",
+      "authorization_receipt",
+      "payload_display_text_sha256"
+    ],
+    [
+      "maker_evidence",
+      "authorization_receipt",
+      "receipt_profile"
+    ],
+    [
+      "maker_evidence",
+      "authorization_receipt",
+      "rp_id"
+    ],
+    [
+      "maker_evidence",
+      "consumer_verify",
+      "semantic_escalation_context",
+      "escalated_item"
+    ],
+    [
+      "maker_evidence",
+      "consumer_verify",
+      "semantic_escalation_context",
+      "requested_effect"
+    ],
+    [
+      "maker_evidence",
+      "consumer_verify",
+      "semantic_escalation_context",
+      "risk_tier"
+    ],
+    [
+      "maker_evidence",
+      "profile"
+    ],
+    [
+      "maker_evidence",
+      "suspended_action",
+      "agent_id"
+    ],
+    [
+      "maker_evidence",
+      "suspended_action",
+      "operator_scope"
+    ],
+    [
+      "maker_evidence",
+      "suspended_action",
+      "risk_tier"
+    ],
+    [
+      "maker_evidence",
+      "suspended_action",
+      "tool"
+    ],
+    [
+      "signature_scope"
+    ],
+    [
+      "signer"
+    ]
+  ],
+  "row": 18,
+  "row_hash": "a6f569c47cddae4a6306c4d6ee019d80a7bc566e67bf84a4c9df3b2a0ee5bc05",
+  "schema": "redacted:sha256:4f9defc74d5a000f04e489cfff7c6ee04453c0515cb23df8545c69650525822b",
+  "status": "published"
+}

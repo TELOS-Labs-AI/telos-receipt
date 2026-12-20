@@ -211,8 +211,15 @@ def test_build_action_receipt_agrees_with_telos_verify(case, expect, override, t
 ENVELOPE_CASES = [
     ("ok-envelope-baseline", "ok", {}),
     ("ok-issued-at-fraction-offset", "ok", {"issued_at": "2026-11-14T00:00:00.123456789-05:00"}),
-    # Both tools check the format only; neither validates calendar values.
-    ("ok-issued-at-format-only-feb-30", "ok", {"issued_at": "2026-02-30T00:00:00Z"}),
+    ("ok-issued-at-leap-day", "ok", {"issued_at": "2028-02-29T00:00:00Z"}),
+    ("ok-issued-at-last-values", "ok", {"issued_at": "2026-12-31T23:59:60+23:59"}),
+    # One impossible part at a time, beside valid parts.
+    ("refuse-issued-at-feb-30", "refuse", {"issued_at": "2026-02-30T00:00:00Z"}),
+    ("refuse-issued-at-hour-24", "refuse", {"issued_at": "2026-11-14T24:00:00Z"}),
+    ("refuse-issued-at-minute-60", "refuse", {"issued_at": "2026-11-14T00:60:00Z"}),
+    ("refuse-issued-at-second-61", "refuse", {"issued_at": "2026-11-14T00:00:61Z"}),
+    ("refuse-issued-at-offset-hour-24", "refuse", {"issued_at": "2026-11-14T00:00:00+24:00"}),
+    ("refuse-issued-at-offset-minute-60", "refuse", {"issued_at": "2026-11-14T00:00:00-05:60"}),
     ("refuse-agent_id-int", "refuse", {"agent_id": 7}),
     ("refuse-engine-int", "refuse", {"engine": 7}),
     ("refuse-engine-none", "refuse", {"engine": None}),

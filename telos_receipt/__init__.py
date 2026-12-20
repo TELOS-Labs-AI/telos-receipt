@@ -32,15 +32,18 @@ import hashlib
 import json
 import math
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
-__version__ = "0.1.2"
+from .session import verify_session
+
+__version__ = "0.1.3"
 
 RECEIPT_VERSION = "telos/0.1-unsigned"
 SIGNING_STATUS = "unsigned_integrity_hash"
 ENGINE_LABEL = "telos v0.1 (unsigned integrity-hash; no governance engine wired)"
 HASH_PREFIX = "sha256:"
+_SESSION_HEADER = "TES-SESSION-BUNDLE/2"
 
 # The verdict labels telos-verify accepts on telos/0.1-unsigned receipts
 # (check TV-S2-002). The builders refuse any other label on an action_governed payload.
@@ -89,6 +92,7 @@ __all__ = [
     "build_receipt",
     "compute_integrity_hash",
     "verify_native_receipts",
+    "verify_session",
     "verify_receipt",
 ]
 
@@ -304,6 +308,21 @@ def _check_action_governed(p: dict[str, Any]) -> None:
             raise TypeError(f"TV-S2-004: scores[{label!r}] must be int or float, not {type(value).__name__}")
 
 
+def _is_rfc3339(value: Any) -> bool:
+    # telos-verify's rule: the format, a real calendar date, and a real clock
+    # time and offset. Second 60 is allowed, for a leap second.
+    match = _RFC3339_RE.match(value) if type(value) is str else None
+    if match is None:
+        return False
+    try:
+        date(int(value[0:4]), int(value[5:7]), int(value[8:10]))
+    except ValueError:
+        return False
+    offset = match.group(2)
+    return (int(value[11:13]) <= 23 and int(value[14:16]) <= 59 and int(value[17:19]) <= 60
+            and (offset == "Z" or (int(offset[1:3]) <= 23 and int(offset[4:6]) <= 59)))
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -328,9 +347,9 @@ def build_receipt(
     a value out of range; `issued_at` raises ValueError for any invalid input,
     including a non-str; the README table lists the class per rule) when
     telos-verify would fail it: `kind`, `agent_id` and
-    `engine` must be str, `issued_at` must match the RFC 3339 date-time format
-    with a zone (a format check, the same one telos-verify applies; calendar
-    values such as 2026-02-30 are not validated), and every payload number and
+    `engine` must be str, `issued_at` must be an RFC 3339 date-time with a zone,
+    a real calendar date and a real clock time (the rule telos-verify applies;
+    2026-02-30 is refused, second 60 is allowed), and every payload number and
     string must lie in the canonical domain (integers within +/-(2^53-1);
     non-zero floats with 0.0001 <= |x| < 1e16 and no -0.0; no unpaired
     surrogates; a surrogate pair is accepted, but a key written as one must not
@@ -345,10 +364,10 @@ def build_receipt(
         if type(value) is not str:
             raise TypeError(f"TV-SCHEMA-001: `{name}` must be str, not {type(value).__name__}")
     issued = issued_at if issued_at is not None else _now_iso()
-    if type(issued) is not str or _RFC3339_RE.match(issued) is None:
+    if not _is_rfc3339(issued):
         raise ValueError(
-            "TV-SCHEMA-001: `issued_at` must match the RFC 3339 date-time format with a zone, "
-            "e.g. 2026-01-01T00:00:00Z (a format check: calendar values are not validated)"
+            "TV-SCHEMA-001: `issued_at` must be an RFC 3339 date-time with a zone, "
+            "a real calendar date and clock time, e.g. 2026-01-01T00:00:00Z"
         )
     if type(payload) is not dict:
         raise TypeError(f"TV-SCHEMA-001: `payload` must be a JSON object (dict), not {type(payload).__name__}")
@@ -464,6 +483,13 @@ def _verify(receipt: Any) -> dict[str, Any]:
     # get/__getitem__ to raise (KeyboardInterrupt included) or lie. Refusing it
     # here, before any of its methods run, keeps the refusal side-effect-free.
     if type(receipt) is not dict:
+        if type(receipt) is bytes:
+            # Only the first line's header and terminator are relevant.
+            receipt = receipt[:len(_SESSION_HEADER) + 2].decode("ascii", errors="replace")
+        if type(receipt) is str and (
+            receipt == _SESSION_HEADER or receipt.startswith((_SESSION_HEADER + "\n", _SESSION_HEADER + "\r\n"))
+        ):
+            return _result(False, None, "TES session download: follow https://telos-labs.ai/TES/verify-steps")
         return _result(False, None, "receipt is not a JSON object")
     if "payload" not in receipt:
         return _result(False, receipt.get("integrity_hash"), "missing required field: payload")
@@ -499,7 +525,7 @@ def _verify(receipt: Any) -> dict[str, Any]:
     reason = (
         "payload matches the recorded integrity_hash (not altered relative to the hash)"
         if match
-        else "MISMATCH: recomputed hash differs from stated integrity_hash (payload was altered)"
+        else "MISMATCH: recomputed hash differs from stated integrity_hash"
     )
     return {
         "match": match,

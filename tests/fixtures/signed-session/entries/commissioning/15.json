@@ -1,0 +1,66 @@
+{
+  "canonical": {
+    "authority_class": "redacted:sha256:827fc4a007c462ce8c308edd72f0f4362b741799c2268df989baa751af2a01b1",
+    "authority_source": "redacted:sha256:19aaf88303dfdf78ba2480b4fbf9d99dc6687468cad26e3ca59bc4eedcb49902",
+    "authorization_receipt_id": "authz_987d85ea29823537",
+    "authorization_receipt_sha256": "b0f52d76db51c374f588024edfd632b9adf67b6590e6695afc0088bf4e59b722",
+    "ceremony_id": "redacted:sha256:45805e1505d56c2eec3eea7bd21ca83bed7e83bc487d846547670fec168b7d67",
+    "certificate_hash": null,
+    "certificate_root_signature_sha256": null,
+    "child_algorithm": "ed25519",
+    "child_key_id": "sha256:12f4de3b7a839ce3c665deaff1922916fa39a52bbe239098662d440a283aaddf",
+    "child_public_key_sha256": "12f4de3b7a839ce3c665deaff1922916fa39a52bbe239098662d440a283aaddf",
+    "effective_at": "2026-10-14T09:14:20Z",
+    "event_type": "witness_key_enrollment",
+    "key_role": "witness",
+    "link_key_id": null,
+    "link_type": "predecessor",
+    "parent_hash": "3679663f2c2a6b751fd2825997fcba067b75c661a145fbf860a44ed84d3ce252",
+    "predates_note": "redacted:sha256:6dd7e7c8f6d74bb9867eef9cf080ddd35193056f00d0ba7f2e5206400fdd331e",
+    "projection_sequence": 0,
+    "purpose": "witness_signing",
+    "reason_code": null,
+    "reason_digest": null,
+    "root_algorithm": "ed25519",
+    "root_key_id": "sha256:d7fa85af712439c614fb25cdac293b783c0c0240ac79efb57f659c0f60bea8bb",
+    "root_public_enrollment_sha256": "34716ea3f9110417ff87ef422f4f0998ed137af39e8f93aa2395276f04b20eb1",
+    "schema_version": "telos.lineage.witness_key_enrollment/0.1",
+    "scope_id": "scope:telos-commissioning-chain",
+    "signature_envelope": {
+      "algorithm": "ed25519",
+      "covers": "this_hash (ASCII bytes of the 64-character hex string)",
+      "signer_key_id": "sha256:d7fa85af712439c614fb25cdac293b783c0c0240ac79efb57f659c0f60bea8bb",
+      "value": "hrG4sbmGKFKzq3dF2Y5Api1g7ZB/c6xfRFLXOkqEfO3Wx3Oy0mMoTOTQjZa7rHSPPaQiw/WPsQlMs10BVyZqCA=="
+    },
+    "status": "active",
+    "this_hash": "9a16aec02aed9d035b4fedeadd5fa94b112e42051312883919423923f9473e9e",
+    "timestamp": "2026-10-14T09:14:20Z",
+    "valid_from": "2026-10-14T09:14:20Z",
+    "valid_until": null
+  },
+  "chain": "commissioning",
+  "content_binding": "declared",
+  "hash_rule": "SHA256 of UTF-8 json.dumps(row minus [signature_envelope, this_hash], sort_keys=True, separators=(\",\", \":\"), ensure_ascii=True, allow_nan=False); no trailing newline",
+  "parent_hash": "3679663f2c2a6b751fd2825997fcba067b75c661a145fbf860a44ed84d3ce252",
+  "path": "entries/commissioning/15.json",
+  "public_form": "redacted",
+  "recorded_at": "2026-10-14T09:14:20Z",
+  "redacted_fields": [
+    [
+      "authority_class"
+    ],
+    [
+      "authority_source"
+    ],
+    [
+      "ceremony_id"
+    ],
+    [
+      "predates_note"
+    ]
+  ],
+  "row": 15,
+  "row_hash": "9a16aec02aed9d035b4fedeadd5fa94b112e42051312883919423923f9473e9e",
+  "schema": "commissioning/witness_key_enrollment",
+  "status": "published"
+}

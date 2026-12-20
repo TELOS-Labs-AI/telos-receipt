@@ -6,6 +6,8 @@ from the code in either direction.
 
 from pathlib import Path
 
+import pytest
+
 import telos_receipt as t
 
 README = Path(__file__).resolve().parent.parent / "README.md"
@@ -30,13 +32,14 @@ def _flat():
     return " ".join(README.read_text(encoding="utf-8").split())
 
 
-def test_issued_at_row_describes_a_format_check():
-    # Behaviour: the calendar is not checked.
-    assert t.build_receipt("note", {"v": 1}, "a", issued_at="2026-02-30T00:00:00Z")["issued_at"].startswith("2026-02-30")
+def test_issued_at_row_describes_the_date_and_time_check():
+    assert t.build_receipt("note", {"v": 1}, "a", issued_at="2026-02-28T00:00:00Z")["issued_at"].startswith("2026-02-28")
+    with pytest.raises(ValueError, match="TV-SCHEMA-001"):
+        t.build_receipt("note", {"v": 1}, "a", issued_at="2026-02-30T00:00:00Z")
     row = _row("`issued_at`")
-    assert "RFC 3339 date-time format" in row
-    assert "calendar values such as `2026-02-30` are not validated" in row
-    assert "not a valid RFC 3339 string" not in _flat()
+    assert "a real calendar date and a real clock time" in row
+    assert "`2026-02-30` is refused" in row
+    assert "calendar values" not in _flat()
 
 
 def test_surrogate_row_says_pairs_are_accepted_and_names_the_pair_key_checks():

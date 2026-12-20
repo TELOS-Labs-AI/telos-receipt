@@ -146,3 +146,17 @@ def test_unexpected_exception_refuses_beside_valid(monkeypatch, error):
     assert result["match"] is False
     assert result["reason"] == "unexpected error while verifying (hostile or malformed input)"
     assert result["recomputed_integrity_hash"] is None
+
+
+def test_changing_only_stated_hash_reports_the_difference():
+    receipt = valid()
+    original = sdk.verify_receipt(receipt)
+    assert original["match"] is True
+    stated = "sha256:" + "0" * 64
+    result = sdk.verify_receipt({**receipt, "integrity_hash": stated})
+    assert result == {
+        **original,
+        "match": False,
+        "stated_integrity_hash": stated,
+        "reason": "MISMATCH: recomputed hash differs from stated integrity_hash",
+    }
