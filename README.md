@@ -33,10 +33,10 @@ later, which native receipt checks and Ed25519 session signatures use.
 
 ### From a clone
 
-From the repository root, run this envelope check with Python alone. It prints `True`.
+From the repository root, run this envelope check with Python alone. It prints `match=True signature_verified=False`.
 
 ```bash
-python3 -c 'from telos_receipt import build_receipt, verify_receipt; print(verify_receipt(build_receipt("note", {"value": 1}, "sample"))["match"])'
+python3 -c 'from telos_receipt import build_receipt, verify_receipt; print("match={match} signature_verified={signature_verified}".format(**verify_receipt(build_receipt("note", {"value": 1}, "sample"))))'
 ```
 
 For native receipts or signed sessions, install the extra from the same directory
@@ -251,7 +251,10 @@ python3 -m telos_receipt verify-receipt changed.json   # exit 1, "match":false
 ```
 
 `python3 -m telos_receipt --help` lists the commands. `verify-receipt` checks the payload
-hash only; telos-verify is the full receipt check.
+hash only; telos-verify is the full receipt check. It exits 0 on a match; exit 1: does not match, or is not a receipt
+(not JSON, cut off, nested too deep, or a key written twice); exit 2: the file cannot be opened or read whole, or is
+not a plain file. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
+keys, so use the command for files from others.
 
 To check both files with the independent verifier:
 

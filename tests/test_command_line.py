@@ -316,6 +316,7 @@ def test_nested_receipt_never_ends_in_a_traceback(tmp_path, depth):
 @pytest.mark.parametrize("depth", [10, 100000, 700000])
 def test_nested_native_request_is_unavailable_without_a_traceback(tmp_path, depth):
     request = json.loads((ROOT / "tests" / "native-request.json").read_bytes())
+    del request["expected_sha256"]
     tail = b',"expected_sha256":' + b"[" * depth + b"]" * depth + b"}"
     for raw in (json.dumps(request)[:-1].encode() + tail, b"[" * depth):
         result = run(["-m", "telos_receipt.native"], tmp_path, input=raw)

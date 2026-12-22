@@ -5,13 +5,14 @@ import stat
 import sys
 from pathlib import Path
 
-from . import verify_receipt
+from . import _pairs, _result, verify_receipt
 from .session import verify_session
 
 RECORD = ("ROOT-KEY.md", "entries/commissioning/15.json", "entries/commissioning/18.json",
           "entries/commissioning/19.json", "trust/slh-dsa/witness-enrollment.json")
 WIRE_LIMIT = 4000000
 FILE_LIMIT = 512000
+NO_MATCH = 1
 
 
 def _read(path, limit):
@@ -44,13 +45,14 @@ def _receipt(args):
     raw, problem = _load(args.file, WIRE_LIMIT)
     if problem:
         return _refuse(problem)
+    repeated = []
     try:
-        receipt = json.loads(raw)
+        receipt = json.loads(raw, object_pairs_hook=_pairs(repeated))
     except (ValueError, UnicodeError, RecursionError):
         receipt = raw
-    result = verify_receipt(receipt)
+    result = _result(False, None, "repeated key: " + json.dumps(repeated[0])) if repeated else verify_receipt(receipt)
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n")
-    return 0 if result["match"] else 1
+    return 0 if result["match"] else NO_MATCH
 
 
 def _session(args):
@@ -87,7 +89,8 @@ def main(argv=None):
         epilog="verify-receipt checks the payload hash only; telos-verify is the full receipt check.")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     receipt = commands.add_parser("verify-receipt", help="recompute a telos/0.1-unsigned receipt's payload hash; "
-                                  "exit 0 match, 1 no match, 2 unreadable file")
+                                  "exit 0: match; exit 1: does not match, or is not a receipt; "
+                                  "exit 2: the file cannot be read")
     receipt.add_argument("file")
     receipt.set_defaults(run=_receipt)
     session = commands.add_parser("verify-session", help="check a TES session download; exit code as verify_session")

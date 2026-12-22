@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, _pairs
 
 PINS = {
     "hermes_v2.py": "6eb37e9f8018ff98a6d4546f707de17cb64b53038a6d7311bf7ba89ab79e24bf",
@@ -119,13 +119,18 @@ def main(argv=None):
         sys.stderr.write(USAGE)
         return 2
     raw = sys.stdin.buffer.read(1500001)
+    repeated = []
     try:
         if len(raw) > 1500000:
             raise ValueError("bounded input")
-        request = json.loads(raw)
+        request = json.loads(raw, object_pairs_hook=_pairs(repeated))
     except (ValueError, UnicodeError, RecursionError):
         request = None
-    result = assess_request(request)
+    if repeated:
+        sys.stderr.write("repeated key: %s\n" % json.dumps(repeated[0]))
+        result = _refuse("REPEATED_KEY")
+    else:
+        result = assess_request(request)
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
     return {"PASS": 0, "FAIL": 1, "UNAVAILABLE": 2}[result["status"]]
 
