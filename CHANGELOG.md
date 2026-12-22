@@ -4,9 +4,9 @@
 
 ## 0.1.4
 
-- Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function, prints its result and exits with its code. What either function accepts or refuses is unchanged.
+- Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function and prints its result. `verify-receipt` first refuses a repeated key or another `receipt_version`, before that call. What either function accepts or refuses is unchanged.
 
-- `python -m telos_receipt.native --help` prints usage and exits 0 without reading standard input. Run from a terminal with nothing piped in, it prints usage and exits 2. Piped input gives the same result as before.
+- `python -m telos_receipt.native --help` prints usage and exits 0 without reading standard input. Run from a terminal, or with standard input closed or unreadable, it prints usage and exits 2. Other input gives the same result as before, except a repeated key or input nested too deep (both below).
 
 - README: a native sample that runs with the wheel alone, full links for repository files, what a `verify_receipt` match covers and every key it returns, what `verify_session` checks, and the Python and `cryptography` versions for each extra.
 

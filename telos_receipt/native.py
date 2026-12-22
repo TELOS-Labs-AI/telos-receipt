@@ -110,15 +110,41 @@ Exit 0 for PASS, 1 for FAIL, 2 for UNAVAILABLE.
 """
 
 
+def _write(name, text):
+    try:
+        stream = getattr(sys, name)
+        stream.write(text)
+        stream.flush()
+    except (AttributeError, OSError):
+        setattr(sys, name, None)
+        return False
+    return True
+
+
+def _answer(text, code):
+    if _write("stdout", text):
+        return code
+    _write("stderr", "cannot write the result\n")
+    return 2
+
+
+def _standard_input():
+    if sys.stdin is None or sys.stdin.isatty():
+        return None
+    try:
+        return sys.stdin.buffer.read(1500001)
+    except OSError:
+        return None
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if "-h" in argv or "--help" in argv:
-        sys.stdout.write(USAGE)
-        return 0
-    if sys.stdin is not None and sys.stdin.isatty():
-        sys.stderr.write(USAGE)
+        return _answer(USAGE, 0)
+    raw = _standard_input()
+    if raw is None:
+        _write("stderr", USAGE)
         return 2
-    raw = sys.stdin.buffer.read(1500001)
     repeated = []
     try:
         if len(raw) > 1500000:
@@ -127,12 +153,12 @@ def main(argv=None):
     except (ValueError, UnicodeError, RecursionError):
         request = None
     if repeated:
-        sys.stderr.write("repeated key: %s\n" % json.dumps(repeated[0]))
+        _write("stderr", "repeated key: %s\n" % json.dumps(repeated[0]))
         result = _refuse("REPEATED_KEY")
     else:
         result = assess_request(request)
-    sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
-    return {"PASS": 0, "FAIL": 1, "UNAVAILABLE": 2}[result["status"]]
+    return _answer(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n",
+                   {"PASS": 0, "FAIL": 1, "UNAVAILABLE": 2}[result["status"]])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 import json
 import os
-import pty
 import shutil
 import subprocess
 import sys
@@ -9,6 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+posix = pytest.mark.skipif(os.name != "posix", reason="needs a POSIX system")
 
 
 def run(args, cwd, **kw):
@@ -48,7 +48,9 @@ def test_native_help_does_not_read_stdin(tmp_path):
     assert b"usage:" in proc.stdout.read()
 
 
+@posix
 def test_native_on_a_terminal_prints_usage(tmp_path):
+    import pty
     master, slave = pty.openpty()
     try:
         result = run(["-m", "telos_receipt.native"], tmp_path, stdin=slave)
@@ -173,6 +175,7 @@ def test_record_file_at_or_over_file_limit_gives_the_checker_answer(tmp_path, na
 
 
 @pytest.mark.parametrize("name", RECORD)
+@posix
 def test_unreadable_record_file_exits_2_with_one_line(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -184,6 +187,7 @@ def test_unreadable_record_file_exits_2_with_one_line(tmp_path, name):
 
 
 @pytest.mark.parametrize("command", ["verify-session", "verify-receipt"])
+@posix
 def test_unreadable_missing_or_folder_input_exits_2_with_one_line(tmp_path, command):
     shutil.copyfile(SAMPLE, tmp_path / "shut.txt")
     (tmp_path / "shut.txt").chmod(0)
@@ -196,6 +200,7 @@ def test_unreadable_missing_or_folder_input_exits_2_with_one_line(tmp_path, comm
 
 
 @pytest.mark.parametrize("name", RECORD)
+@posix
 def test_record_name_that_is_a_folder_exits_2(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -226,6 +231,7 @@ def test_empty_session_file_reaches_the_checker(tmp_path):
 
 
 @pytest.mark.parametrize("folder", ["", "entries", "entries/commissioning", "trust/slh-dsa"])
+@posix
 def test_unreadable_record_folder_exits_2_with_one_line(tmp_path, folder):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -279,6 +285,7 @@ def bounded(args, cwd, **kw):
 
 
 @pytest.mark.parametrize("command", ["verify-receipt", "verify-session"])
+@posix
 def test_named_pipe_with_no_writer_as_the_file_exits_2_without_waiting(tmp_path, command):
     shutil.copyfile(SAMPLE, tmp_path / "good.txt")
     good = bounded(["-m", "telos_receipt", command, "good.txt"], tmp_path)
@@ -288,6 +295,7 @@ def test_named_pipe_with_no_writer_as_the_file_exits_2_without_waiting(tmp_path,
 
 
 @pytest.mark.parametrize("name", RECORD)
+@posix
 def test_named_pipe_with_no_writer_as_a_record_file_exits_2_without_waiting(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -297,6 +305,7 @@ def test_named_pipe_with_no_writer_as_a_record_file_exits_2_without_waiting(tmp_
                    name.encode(), b"not a file")
 
 
+@posix
 def test_device_file_is_not_read_as_a_file(tmp_path):
     for command in ("verify-receipt", "verify-session"):
         assert_refused(bounded(["-m", "telos_receipt", command, "/dev/zero"], tmp_path), b"/dev/zero", b"not a file")
@@ -638,3 +647,164 @@ def test_native_reads_its_input_when_its_own_name_is_a_help_flag(tmp_path):
             seen.append((result.stderr.decode(), result.returncode, status))
     assert seen == [("-h", 2, "UNAVAILABLE"), ("-h", 1, "FAIL"), ("-h", 0, "PASS"),
                     ("--help", 2, "UNAVAILABLE"), ("--help", 1, "FAIL"), ("--help", 0, "PASS")]
+
+
+def test_this_file_loads_where_there_is_no_pty_module(tmp_path):
+    for hide in ("", "sys.modules['pty'] = None\n"):
+        code = "import sys\n%ssys.path.insert(0, %r)\nimport test_command_line\n" % (hide, str(ROOT / "tests"))
+        result = run(["-c", code], tmp_path)
+        assert (hide, result.returncode, result.stderr) == (hide, 0, b""), result.stderr[-300:]
+
+
+@posix
+def test_record_inside_a_closed_folder_exits_2_with_one_line(tmp_path):
+    (tmp_path / "shut").mkdir()
+    record = record_copy(tmp_path / "shut")
+    assert_passes(tmp_path, record)
+    (tmp_path / "shut").chmod(0)
+    try:
+        assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), str(record).encode())
+    finally:
+        (tmp_path / "shut").chmod(0o700)
+    assert_passes(tmp_path, record)
+
+
+@posix
+def test_record_name_that_is_too_long_exits_2_with_one_line(tmp_path):
+    assert_passes(tmp_path, record_copy(tmp_path))
+    assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", "x" * 300), b"x" * 300)
+
+
+def closed(*numbers):
+    def close():
+        for number in numbers:
+            os.close(number)
+    return close
+
+
+def assert_native_passes(tmp_path):
+    good, _ = native_texts()
+    first = run(["-m", "telos_receipt.native"], tmp_path, input=good)
+    assert (first.returncode, first.stderr) == (0, b"") and json.loads(first.stdout)["status"] == "PASS"
+
+
+def assert_native_usage(result):
+    from telos_receipt.native import USAGE
+    assert (result.returncode, result.stdout, result.stderr) == (2, b"", USAGE.encode()), result.stderr[-300:]
+
+
+@posix
+def test_native_with_standard_input_closed_prints_usage(tmp_path):
+    assert_native_passes(tmp_path)
+    assert_native_usage(run(["-m", "telos_receipt.native"], tmp_path, preexec_fn=closed(0)))
+
+
+@posix
+def test_native_with_standard_input_that_cannot_be_read_prints_usage(tmp_path):
+    assert_native_passes(tmp_path)
+    with open(tmp_path / "write-only", "wb") as f:
+        assert_native_usage(run(["-m", "telos_receipt.native"], tmp_path, stdin=f))
+
+
+@posix
+def test_native_with_nothing_to_read_yet_prints_usage(tmp_path):
+    assert_native_passes(tmp_path)
+    reader, writer = os.pipe()
+    os.set_blocking(reader, False)
+    try:
+        assert_native_usage(run(["-m", "telos_receipt.native"], tmp_path, stdin=reader))
+    finally:
+        os.close(reader)
+        os.close(writer)
+
+
+def strict_json(raw):
+    def refuse(word):
+        raise ValueError("not strict JSON: " + word)
+    assert raw.endswith(b"\n") and raw.count(b"\n") == 1, raw[-200:]
+    return json.loads(raw, parse_constant=refuse)
+
+
+def receipt_with_hash(tmp_path, stated, payload=b'{"v":1}'):
+    (tmp_path / "stated.json").write_bytes(
+        b'{"receipt_version":"telos/0.1-unsigned",' + (b'"payload":' + payload + b"," if payload else b"") + b'"integrity_hash":' + stated + b"}")
+    return verify_receipt(tmp_path, "stated.json")
+
+
+@pytest.mark.parametrize("payload", [b'{"v":1}', b""])
+@pytest.mark.parametrize("stated", [b"1e400", b"-1e400", b"NaN", b"[NaN]", b'{"a":1e400}'])
+def test_stated_hash_that_json_cannot_carry_still_gives_strict_json(tmp_path, stated, payload):
+    from telos_receipt import verify_receipt as direct
+    text = {"receipt_version": "telos/0.1-unsigned", "payload": {"v": 1}, "integrity_hash": "sha256:XYZ"}
+    twin = receipt_with_hash(tmp_path, b'"sha256:XYZ"')
+    assert (twin.returncode, twin.stderr) == (1, b"")
+    assert twin.stdout == (json.dumps(direct(text), sort_keys=True, separators=(",", ":")) + "\n").encode()
+    result = receipt_with_hash(tmp_path, stated, payload)
+    assert (result.returncode, result.stderr) == (1, b"")
+    line = strict_json(result.stdout)
+    assert set(line) == set(json.loads(twin.stdout)) and line["match"] is False
+    assert line["stated_integrity_hash"] == "a value this line cannot show"
+    assert line["reason"] == direct(json.loads((tmp_path / "stated.json").read_bytes()))["reason"]
+
+
+@pytest.mark.parametrize("depth", [10, 80000, 105000, 130000])
+def test_deeply_nested_stated_hash_gives_one_strict_line(tmp_path, depth):
+    assert_good_receipt_exits_0(tmp_path)
+    result = receipt_with_hash(tmp_path, b"[" * depth + b"]" * depth)
+    assert (result.returncode, result.stderr) == (1, b""), result.stderr[-300:]
+    assert strict_json(result.stdout)["match"] is False
+
+
+@pytest.mark.parametrize("word", [b"1e400", b"-1e400", b"NaN"])
+def test_numbers_json_cannot_carry_elsewhere_still_give_strict_json(tmp_path, word):
+    assert_good_receipt_exits_0(tmp_path)
+    inside = receipt_with_hash(tmp_path, b'"sha256:' + b"0" * 64 + b'"', b'{"v":' + word + b"}")
+    assert (inside.returncode, inside.stderr) == (1, b"") and strict_json(inside.stdout)["match"] is False
+    assert_native_passes(tmp_path)
+    good, _ = native_texts()
+    for key in json.loads(good):
+        request = json.dumps({**json.loads(good), key: "@"}).encode().replace(b'"@"', word)
+        result = run(["-m", "telos_receipt.native"], tmp_path, input=request)
+        assert (result.returncode, result.stderr) == (2, b"") and strict_json(result.stdout)["status"] == "UNAVAILABLE"
+
+
+def answering(tmp_path):
+    write_good_receipt(tmp_path)
+    good, _ = native_texts()
+    (tmp_path / "request.json").write_bytes(good)
+    record = record_copy(tmp_path)
+    return [["telos_receipt", "verify-receipt", "good.json"], ["telos_receipt.native"], ["telos_receipt.native", "--help"],
+            ["telos_receipt", "verify-session", str(SAMPLE), "--record", str(record)]]
+
+
+@posix
+@pytest.mark.parametrize("how", ["closed", "read-only", "no reader"])
+def test_answer_that_cannot_be_written_exits_2_with_one_line(tmp_path, how):
+    for args in answering(tmp_path):
+        with open(tmp_path / "request.json", "rb") as request:
+            assert run(["-m", *args], tmp_path, stdin=request).returncode == 0
+        reader, writer = os.pipe()
+        os.close(reader)
+        out = {"closed": None, "read-only": os.open(tmp_path / "good.json", os.O_RDONLY), "no reader": writer}
+        try:
+            with open(tmp_path / "request.json", "rb") as request:
+                result = subprocess.run([sys.executable, "-m", *args], cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)},
+                                        stdin=request, stdout=out[how], stderr=subprocess.PIPE, timeout=60,
+                                        preexec_fn=closed(1) if how == "closed" else None)
+        finally:
+            os.close(writer)
+            os.close(out["read-only"])
+        assert (args, result.returncode, result.stderr) == (args, 2, b"cannot write the result\n"), result.stderr[-300:]
+
+
+@posix
+def test_refusal_keeps_its_exit_code_when_standard_error_is_closed(tmp_path):
+    assert_good_receipt_exits_0(tmp_path)
+    record = record_copy(tmp_path)
+    (record / RECORD[1]).unlink()
+    for args in (["telos_receipt", "verify-receipt", "missing.json"], ["telos_receipt", "verify-session", "missing.txt"],
+                 ["telos_receipt", "verify-session", str(SAMPLE), "--record", str(record)], ["telos_receipt.native"]):
+        for before in (None, closed(2)):
+            result = run(["-m", *args], tmp_path, input=b'{"x": 1, "x": 2}', preexec_fn=before)
+            assert (args, result.returncode) == (args, 2), result.stderr[-300:]
+            assert bool(result.stderr) == (before is None)
