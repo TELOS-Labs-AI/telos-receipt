@@ -260,6 +260,10 @@ written to standard output (closed, a broken pipe, or not writable). The output 
 `telos/0.1-unsigned` receipts only; use telos-verify for any other version. `verify_receipt()` in Python checks the
 payload hash alone and does not read `receipt_version`. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
 keys, so use the command for files from others.
+One exit 1 is not a verdict, on any of the three commands: if standard input, output or error is a folder,
+Python itself stops before any package code runs and exits 1. Tell it apart by the missing result line (no JSON
+line, no session lines) and, when standard error is not the folder, by a `Fatal Python error: init_sys_streams`
+message on standard error.
 
 To check both files with the independent verifier:
 

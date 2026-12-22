@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- README: a folder given as standard input, output or error makes Python stop at start-up with exit 1, before any package code runs; this is not a verdict. Not fixed: it happens before the package starts.
+
 - No input ends a command in a Python traceback, on Python 3.11 to 3.15. Each ends in one plain line and a documented exit code. No match or no-match answer changes.
 
 - `verify-receipt` always prints strict JSON. An `integrity_hash` that is nested too deep to print, or is `NaN`, `Infinity` or a number too large for a float, is echoed as `null` in `stated_integrity_hash`. The answer stays `"match":false` with exit 1.
