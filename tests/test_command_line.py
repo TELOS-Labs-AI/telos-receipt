@@ -163,13 +163,12 @@ def test_receipt_file_over_wire_limit_is_too_large(tmp_path):
 
 
 @pytest.mark.parametrize("name", RECORD)
-def test_record_file_over_file_limit_is_too_large(tmp_path, name):
+@pytest.mark.parametrize("size", [FILE_LIMIT, FILE_LIMIT + 1, 2 * FILE_LIMIT])
+def test_record_file_at_or_over_file_limit_gives_the_checker_answer(tmp_path, name, size):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
     raw = (record / name).read_bytes()
-    (record / name).write_bytes(raw.ljust(FILE_LIMIT + 1, b" "))
-    assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), name.encode(), b"too large")
-    (record / name).write_bytes(raw.ljust(FILE_LIMIT, b" "))
+    (record / name).write_bytes(raw.ljust(size, b" "))
     assert_checked(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), SAMPLE.read_bytes(), record_files(record))
 
 
@@ -218,8 +217,6 @@ def test_missing_or_empty_record_file_reaches_the_checker(tmp_path, name):
     assert_passes(tmp_path, record)
     (record / name).write_bytes(b"")
     assert_checked(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), SAMPLE.read_bytes(), record_files(record))
-    (record / name).unlink()
-    assert_checked(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), SAMPLE.read_bytes(), record_files(record))
 
 
 def test_empty_session_file_reaches_the_checker(tmp_path):
@@ -246,3 +243,81 @@ def test_empty_receipt_file_reaches_the_checker(tmp_path):
     expected = direct(b"")
     assert result.stderr == b"" and result.returncode == (0 if expected["match"] else 1)
     assert json.loads(first_line(result.stdout)) == expected
+
+
+@pytest.mark.parametrize("name", RECORD)
+def test_missing_record_file_is_named_beside_the_checker_lines(tmp_path, name):
+    from telos_receipt.session import verify_session as direct
+    record = record_copy(tmp_path)
+    assert_passes(tmp_path, record)
+    (record / name).unlink()
+    result = verify_session(tmp_path, str(SAMPLE), "--record", str(record))
+    expected = direct(SAMPLE.read_bytes(), record_files(record))
+    assert result.returncode == expected["exit_code"]
+    assert result.stdout == "".join(line + "\n" for line in expected["lines"]).encode()
+    if expected["reason"] == "IO":
+        assert result.stderr.splitlines() == [b"not found: " + str(record / name).encode()]
+    else:
+        assert result.stderr == b""
+
+
+def test_every_missing_record_file_is_named(tmp_path):
+    record = record_copy(tmp_path)
+    for name in RECORD[1:4]:
+        (record / name).unlink()
+    result = verify_session(tmp_path, str(SAMPLE), "--record", str(record))
+    assert result.returncode == 2 and b"UNAVAILABLE: IO" in result.stdout
+    assert result.stderr.splitlines() == [b"not found: " + str(record / name).encode() for name in RECORD[1:4]]
+
+
+def bounded(args, cwd, **kw):
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    try:
+        return subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, timeout=20, **kw)
+    except subprocess.TimeoutExpired:
+        pytest.fail("waited on %s" % (args,))
+
+
+@pytest.mark.parametrize("command", ["verify-receipt", "verify-session"])
+def test_named_pipe_with_no_writer_as_the_file_exits_2_without_waiting(tmp_path, command):
+    shutil.copyfile(SAMPLE, tmp_path / "good.txt")
+    good = bounded(["-m", "telos_receipt", command, "good.txt"], tmp_path)
+    assert good.returncode in (1, 2) and good.stdout
+    os.mkfifo(tmp_path / "pipe")
+    assert_refused(bounded(["-m", "telos_receipt", command, "pipe"], tmp_path), b"pipe", b"not a file")
+
+
+@pytest.mark.parametrize("name", RECORD)
+def test_named_pipe_with_no_writer_as_a_record_file_exits_2_without_waiting(tmp_path, name):
+    record = record_copy(tmp_path)
+    assert_passes(tmp_path, record)
+    (record / name).unlink()
+    os.mkfifo(record / name)
+    assert_refused(bounded(["-m", "telos_receipt", "verify-session", str(SAMPLE), "--record", str(record)], tmp_path),
+                   name.encode(), b"not a file")
+
+
+def test_device_file_is_not_read_as_a_file(tmp_path):
+    for command in ("verify-receipt", "verify-session"):
+        assert_refused(bounded(["-m", "telos_receipt", command, "/dev/zero"], tmp_path), b"/dev/zero", b"not a file")
+
+
+@pytest.mark.parametrize("depth", [10, 100000, WIRE_LIMIT // 2 - 100])
+def test_nested_receipt_never_ends_in_a_traceback(tmp_path, depth):
+    (tmp_path / "deep.json").write_bytes(b'{"payload":' + b"[" * depth + b"1" + b"]" * depth + b',"integrity_hash":"x"}')
+    (tmp_path / "flat.json").write_bytes(b"[" * depth)
+    for name in ("deep.json", "flat.json"):
+        result = verify_receipt(tmp_path, name)
+        assert b"Traceback" not in result.stderr and result.stderr == b"", result.stderr[-300:]
+        assert result.returncode == 1 and result.stdout.count(b"\n") == 1
+        assert json.loads(result.stdout)["match"] is False
+
+
+@pytest.mark.parametrize("depth", [10, 100000, 700000])
+def test_nested_native_request_is_unavailable_without_a_traceback(tmp_path, depth):
+    request = json.loads((ROOT / "tests" / "native-request.json").read_bytes())
+    tail = b',"expected_sha256":' + b"[" * depth + b"]" * depth + b"}"
+    for raw in (json.dumps(request)[:-1].encode() + tail, b"[" * depth):
+        result = run(["-m", "telos_receipt.native"], tmp_path, input=raw)
+        assert b"Traceback" not in result.stderr and result.stderr == b"", result.stderr[-300:]
+        assert result.returncode == 2 and json.loads(result.stdout)["status"] == "UNAVAILABLE"
