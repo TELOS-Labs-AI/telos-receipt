@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- No input ends a command in a Python traceback, on Python 3.11 to 3.15. Each ends in one plain line and a documented exit code. No match or no-match answer changes.
+
+- `verify-receipt` always prints strict JSON. An `integrity_hash` that is nested too deep to print, or is `NaN`, `Infinity` or a number too large for a float, is echoed as `null` in `stated_integrity_hash`. The answer stays `"match":false` with exit 1.
+
+- The session command refuses a `--record` folder it cannot look at (a name too long, or inside a folder it may not open) with exit 2 and one line, on every Python version.
+
+- `telos_receipt.native` reads standard input that is closed or cannot be read as empty input: `UNAVAILABLE`, exit 2.
+
+- Every command, and its help output, exits 2 with one line on standard error when standard output is closed, a broken pipe, or not writable. A result nobody could read never exits 0 or 1. A closed standard error no longer changes the exit code.
+
 ## 0.1.4
 
 - Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function, prints its result and exits with its code. What either function accepts or refuses is unchanged.

@@ -147,7 +147,8 @@ print("exit_code", result["exit_code"])
 
 From the command line, `python3 -m telos_receipt verify-session tes-session-bundle.txt --record record-bundle`
 prints the same lines and exits with the same code. Without `--record` no Record
-files are supplied.
+files are supplied. A `--record` that is not a folder, or cannot be looked at, gives exit 2 and one line.
+If the lines cannot be written to standard output, the command exits 2.
 
 An earlier, one-signature record needs four:
 
@@ -253,7 +254,9 @@ python3 -m telos_receipt verify-receipt changed.json   # exit 1, "match":false
 `python3 -m telos_receipt --help` lists the commands. `verify-receipt` checks the payload
 hash only; telos-verify is the full receipt check. It exits 0 on a match; exit 1: does not match, or is not a receipt
 (not JSON, cut off, nested too deep, a key written twice, or a `receipt_version` that is not exactly
-`telos/0.1-unsigned`); exit 2: the file cannot be opened or read whole, or is not a plain file. The command checks
+`telos/0.1-unsigned`); exit 2: the file cannot be opened or read whole, or is not a plain file, or the result cannot be
+written to standard output (closed, a broken pipe, or not writable). The output line is always strict JSON: an
+`integrity_hash` that cannot be printed as JSON (nested too deep, `NaN`, `Infinity`) is echoed as `null`. The command checks
 `telos/0.1-unsigned` receipts only; use telos-verify for any other version. `verify_receipt()` in Python checks the
 payload hash alone and does not read `receipt_version`. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
 keys, so use the command for files from others.
@@ -366,7 +369,8 @@ does not establish authenticity.
 `python3 -m telos_receipt.native` reads this request from standard input and emits
 the same JSON result (exit 0 for `PASS`, 1 for `FAIL`, 2 for `UNAVAILABLE`).
 `--help` prints its usage and exits 0. Run from a terminal with nothing piped in, it
-prints its usage and exits 2.
+prints its usage and exits 2. Standard input that is closed or cannot be read counts as empty input
+(`UNAVAILABLE`, exit 2). If the result cannot be written to standard output, it exits 2.
 Vendored verifier attribution and the MIT permission notice are in `NOTICE`.
 
 ## Related TELOS packages
