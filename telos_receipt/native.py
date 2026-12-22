@@ -102,7 +102,22 @@ def assess_request(request: object) -> dict:
 __all__ = ["__version__", "assess_request", "assess_retained_bytes"]
 
 
-def main():
+USAGE = """usage: python -m telos_receipt.native < request.json
+
+Reads one JSON request from standard input: an object with receipts_base64,
+expected_sha256 and start_previous. Prints one line of JSON with the result.
+Exit 0 for PASS, 1 for FAIL, 2 for UNAVAILABLE.
+"""
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if "-h" in argv or "--help" in argv:
+        sys.stdout.write(USAGE)
+        return 0
+    if sys.stdin is not None and sys.stdin.isatty():
+        sys.stderr.write(USAGE)
+        return 2
     raw = sys.stdin.buffer.read(1500001)
     try:
         if len(raw) > 1500000:
