@@ -226,6 +226,47 @@ class Rows(unittest.TestCase):
     def test_e3_native_stdout_closed_or_broken(self):
         self.undelivered(NATIVE, (1, 2), data=REQUEST)
 
+    def unhelped(self, args):
+        rc, out, err = self.run_cmd(args)
+        self.assertEqual(rc, 0)
+        self.assertIn(b"usage", out)
+        rc, _, err = self.run_cmd(args, close=(1,))
+        self.assertNotIn(b"Traceback", err)
+        self.assertEqual(rc, 2)
+        self.assertIn(b"cannot write", err)
+        readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
+        read, write = os.pipe()
+        os.close(read)
+        try:
+            for fd in (write, readonly):
+                rc, _, err = self.run_cmd(args, stdout=fd)
+                self.assertPlain(err)
+                self.assertEqual(rc, 2)
+                self.assertIn(b"cannot write", err)
+        finally:
+            os.close(write)
+            os.close(readonly)
+
+    def test_g_package_help_stdout_closed_broken_or_readonly(self):
+        self.unhelped(["-m", "telos_receipt", "--help"])
+
+    def test_g2_receipt_help_stdout_closed_broken_or_readonly(self):
+        self.unhelped(RECEIPT + ["--help"])
+
+    def test_g3_native_help_stdout_closed_broken_or_readonly(self):
+        self.unhelped(NATIVE + ["--help"])
+
+    def test_e4_receipt_stdout_open_for_reading_only(self):
+        self.good_receipt()
+        readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
+        try:
+            rc, _, err = self.run_cmd(RECEIPT + [self.good], stdout=readonly)
+        finally:
+            os.close(readonly)
+        self.assertPlain(err)
+        self.assertEqual(rc, 2)
+        self.assertIn(b"cannot write", err)
+
     def unheard(self, args, data=None):
         rc, out, err = self.run_cmd(args, data=data)
         self.assertEqual(rc, 2)
