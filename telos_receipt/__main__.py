@@ -5,7 +5,7 @@ import stat
 import sys
 from pathlib import Path
 
-from . import _pairs, _result, verify_receipt
+from . import RECEIPT_VERSION, _pairs, _result, verify_receipt
 from .session import verify_session
 
 RECORD = ("ROOT-KEY.md", "entries/commissioning/15.json", "entries/commissioning/18.json",
@@ -13,6 +13,8 @@ RECORD = ("ROOT-KEY.md", "entries/commissioning/15.json", "entries/commissioning
 WIRE_LIMIT = 4000000
 FILE_LIMIT = 512000
 NO_MATCH = 1
+VERSION_ONLY = ("this command checks telos/0.1-unsigned receipts only; "
+                "use telos-verify for any other receipt_version")
 
 
 def _read(path, limit):
@@ -50,7 +52,12 @@ def _receipt(args):
         receipt = json.loads(raw, object_pairs_hook=_pairs(repeated))
     except (ValueError, UnicodeError, RecursionError):
         receipt = raw
-    result = _result(False, None, "repeated key: " + json.dumps(repeated[0])) if repeated else verify_receipt(receipt)
+    if repeated:
+        result = _result(False, None, "repeated key: " + json.dumps(repeated[0]))
+    elif type(receipt) is dict and receipt.get("receipt_version") != RECEIPT_VERSION:
+        result = _result(False, None, VERSION_ONLY)
+    else:
+        result = verify_receipt(receipt)
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n")
     return 0 if result["match"] else NO_MATCH
 
