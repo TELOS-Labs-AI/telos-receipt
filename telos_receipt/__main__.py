@@ -100,8 +100,13 @@ def _session(args):
     return code
 
 
+class _Parser(argparse.ArgumentParser):
+    def print_help(self, file=None):
+        raise SystemExit(deliver(sys.stdout, sys.stderr, [self.format_help().rstrip("\n")], 0))
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="python -m telos_receipt",
         description="Check a receipt or a TES session download offline.",
         epilog="verify-receipt checks the payload hash only; telos-verify is the full receipt check.")
@@ -118,10 +123,9 @@ def main(argv=None):
     try:
         args = parser.parse_args(argv)
     except SystemExit as stop:
-        if say(sys.stdout, ""):
-            return stop.code
-        say(sys.stderr, "cannot write the result to standard output\n")
-        return 2
+        say(sys.stdout, "")
+        say(sys.stderr, "")
+        return stop.code
     return args.run(args)
 
 

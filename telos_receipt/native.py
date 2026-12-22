@@ -123,6 +123,8 @@ def main(argv=None):
         raw = b"" if stdin is None else stdin.buffer.read(1500001)
     except OSError:
         raw = b""
+    if type(raw) is not bytes:
+        raw = b""
     repeated = []
     try:
         if len(raw) > 1500000:
