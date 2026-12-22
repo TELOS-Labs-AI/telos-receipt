@@ -10,6 +10,22 @@
 
 - README: a native sample that runs with the wheel alone, full links for repository files, what a `verify_receipt` match covers and every key it returns, what `verify_session` checks, and the Python and `cryptography` versions for each extra.
 
+- `verify-receipt` exits 1, with one `"match":false` line, for anything it read that is not one receipt: not JSON, not an object, cut off, bytes that are not text, nested too deep, or a repeated key. Exit 2 is kept for a file that cannot be read: missing, not allowed, a folder, or over the size limit. `--help` and the README say what exit 1 means.
+
+- A repeated key at any depth is refused, also inside a list. Names are compared after decoding, so `"\u0061"` and `"a"` are the same key. The reason names the key.
+
+- `python -m telos_receipt.native` answers `UNAVAILABLE` with the problem `REPEATED_KEY` for a repeated key, and `UNAVAILABLE` for input nested too deep, with exit 2 and no traceback.
+
+- Named pipes and device files are refused as a file, with exit 2 and no wait. This covers the receipt, the session file and each Record file. `/dev/stdin` is refused the same way.
+
+- A missing Record file is named on standard error (`not found: PATH`) beside the checker's lines.
+
+- A Record file over the size limit now gives the same answer as `verify_session` instead of stopping the command.
+
+- Files are opened where the system has no `O_NONBLOCK`, and in binary mode where the system has `O_BINARY`.
+
+- README: the first example prints `match=True signature_verified=False`, and a sentence warns that plain `json.load` keeps the last of two equal keys.
+
 ## 0.1.3
 
 - Add `verify_session` to check a TES session download offline with published Record of Trust files. Records at commissioning row 97 or later must carry valid Ed25519 and SLH-DSA-SHA2-128s signatures; earlier records keep their original checks.
