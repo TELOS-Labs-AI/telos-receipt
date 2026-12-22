@@ -45,12 +45,13 @@ class Rows(unittest.TestCase):
             f.write(text)
         return path
 
-    def run_cmd(self, args, close=None, stdin=None, stdout=None, data=None):
+    def run_cmd(self, args, close=None, stdin=None, stdout=None, data=None, stderr=None, unbuffered=False):
         def shut():
             for fd in close or ():
                 os.close(fd)
         kw = {"stdin": stdin if stdin is not None else (subprocess.PIPE if data is not None else subprocess.DEVNULL),
-              "stdout": stdout if stdout is not None else subprocess.PIPE, "stderr": subprocess.PIPE}
+              "stdout": stdout if stdout is not None else subprocess.PIPE,
+              "stderr": stderr if stderr is not None else subprocess.PIPE}
         if close:
             if 1 in close:
                 kw["stdout"] = None
@@ -58,7 +59,8 @@ class Rows(unittest.TestCase):
                 kw["stderr"] = None
             if 0 in close:
                 kw["stdin"] = None
-        proc = subprocess.Popen([sys.executable, *args], cwd=self.home, env=self.env, preexec_fn=shut if close else None,
+        env = dict(self.env, PYTHONUNBUFFERED="1") if unbuffered else self.env
+        proc = subprocess.Popen([sys.executable, *args], cwd=self.home, env=env, preexec_fn=shut if close else None,
                                 **kw)
         out, err = proc.communicate(data, timeout=60)
         return proc.returncode, out or b"", err or b""
@@ -326,6 +328,55 @@ class Rows(unittest.TestCase):
     def test_f3_native_stderr_closed(self):
         self.good_native()
         self.unheard(NATIVE, data=b'{"a":1,"a":2}')
+
+    def test_n_native_silent_nonblocking_pipe(self):
+        read, write = os.pipe()
+        os.set_blocking(read, False)
+        try:
+            self.unreadable_native(stdin=read)
+        finally:
+            os.close(read)
+            os.close(write)
+
+    def failing_streams(self):
+        readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, readonly)
+        read, write = os.pipe()
+        os.close(read)
+        self.addCleanup(os.close, write)
+        return (("closed", None), ("broken", write), ("read-only", readonly))
+
+    def test_u_usage_error_exits_2_when_stderr_fails(self):
+        streams = self.failing_streams()
+        for args in self.usage_errors():
+            for unbuffered in (False, True):
+                rc, out, err = self.run_cmd(args, unbuffered=unbuffered)
+                self.assertEqual((rc, out), (2, b""))
+                self.assertIn(b"usage:", err)
+            for name, fd in streams:
+                for unbuffered in (False, True):
+                    with self.subTest(args=args, stderr=name, unbuffered=unbuffered):
+                        rc, out, _ = self.run_cmd(args, close=(2,) if fd is None else None, stderr=fd,
+                                                  unbuffered=unbuffered)
+                        self.assertNotIn(b"Traceback", out)
+                        self.assertNotIn(b"Exception ignored", out)
+                        self.assertEqual(rc, 2)
+
+    def test_k_help_exits_2_with_one_line_when_stdout_fails(self):
+        streams = self.failing_streams()
+        for args in (["-m", "telos_receipt", "--help"], RECEIPT + ["--help"], SESSION + ["--help"], NATIVE + ["--help"]):
+            for unbuffered in (False, True):
+                rc, out, err = self.run_cmd(args, unbuffered=unbuffered)
+                self.assertEqual((rc, err), (0, b""))
+                self.assertIn(b"usage", out)
+            for name, fd in streams:
+                for unbuffered in (False, True):
+                    with self.subTest(args=args, stdout=name, unbuffered=unbuffered):
+                        rc, _, err = self.run_cmd(args, close=(1,) if fd is None else None, stdout=fd,
+                                                  unbuffered=unbuffered)
+                        self.assertPlain(err)
+                        self.assertEqual(rc, 2)
+                        self.assertIn(b"cannot write", err)
 
 
 if __name__ == "__main__":
