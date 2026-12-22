@@ -402,3 +402,52 @@ def test_repeated_key_in_a_native_request_is_named(tmp_path, name, key):
 def test_help_says_what_exit_1_means(tmp_path):
     result = run(["-m", "telos_receipt", "--help"], tmp_path)
     assert "exit 1: does not match, or is not a receipt" in " ".join(result.stdout.decode().split())
+
+
+def stand_in(cwd, prelude, args):
+    code = "import os, runpy, sys\n" + prelude + "sys.argv = ['telos_receipt'] + %r\n" % (args,)
+    code += "runpy.run_module('telos_receipt', run_name='__main__')\n"
+    return run(["-c", code], cwd)
+
+
+NO_NONBLOCK = "del os.O_NONBLOCK\n"
+
+
+def receipt_and_session_inputs(tmp_path):
+    from telos_receipt import build_receipt
+    receipt = build_receipt("note", {"v": 1}, "a", issued_at="2026-01-01T00:00:00Z")
+    (tmp_path / "good.json").write_text(json.dumps(receipt))
+    record_copy(tmp_path)
+    return [["verify-receipt", "good.json"], ["verify-session", str(SAMPLE)],
+            ["verify-session", str(SAMPLE), "--record", "record"]]
+
+
+def test_commands_read_files_where_the_system_has_no_nonblocking_open(tmp_path):
+    for args in receipt_and_session_inputs(tmp_path):
+        normal = run(["-m", "telos_receipt", *args], tmp_path)
+        plain = stand_in(tmp_path, NO_NONBLOCK, args)
+        assert normal.stdout and b"Traceback" not in plain.stderr, plain.stderr[-300:]
+        assert (plain.returncode, plain.stdout, plain.stderr) == (normal.returncode, normal.stdout, normal.stderr)
+    for command in ("verify-receipt", "verify-session"):
+        assert_refused(stand_in(tmp_path, NO_NONBLOCK, [command, "missing.txt"]), b"missing.txt", b"cannot read")
+
+
+BINARY = (
+    "os.O_BINARY = 1 << 30\n"
+    "real = os.open\n"
+    "def spy(path, flags, *a, **k):\n"
+    "    sys.stderr.write('opened %s %d\\n' % (os.path.basename(path), flags & os.O_BINARY))\n"
+    "    return real(path, flags & ~os.O_BINARY, *a, **k)\n"
+    "os.open = spy\n"
+)
+
+
+def test_commands_open_files_in_binary_mode_where_the_system_has_one(tmp_path):
+    for args in receipt_and_session_inputs(tmp_path):
+        normal = run(["-m", "telos_receipt", *args], tmp_path)
+        spied = stand_in(tmp_path, BINARY, args)
+        lines = spied.stderr.splitlines()
+        assert lines and all(line.startswith(b"opened ") for line in lines), spied.stderr[-300:]
+        opened = [line for line in lines if not line.split()[1].endswith(b".py")]
+        assert opened and all(line.endswith(b" %d" % (1 << 30)) for line in opened), opened
+        assert (spied.returncode, spied.stdout) == (normal.returncode, normal.stdout)
