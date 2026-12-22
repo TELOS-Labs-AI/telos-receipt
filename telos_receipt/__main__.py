@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import stat
 import sys
 from pathlib import Path
@@ -13,10 +14,20 @@ WIRE_LIMIT = 4000000
 FILE_LIMIT = 512000
 
 
+def _read(path, limit):
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(0, "not a file")
+        with open(fd, "rb", closefd=False) as f:
+            return f.read(limit + 1)
+    finally:
+        os.close(fd)
+
+
 def _load(path, limit):
     try:
-        with open(path, "rb") as f:
-            raw = f.read(limit + 1)
+        raw = _read(path, limit)
     except OSError as e:
         return None, "cannot read %s: %s" % (path, e.strerror)
     if len(raw) > limit:
@@ -35,7 +46,7 @@ def _receipt(args):
         return _refuse(problem)
     try:
         receipt = json.loads(raw)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         receipt = raw
     result = verify_receipt(receipt)
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n")
@@ -47,6 +58,7 @@ def _session(args):
     if problem:
         return _refuse(problem)
     files = None
+    missing = []
     if args.record is not None:
         if not Path(args.record).is_dir():
             return _refuse("%s is not a folder" % args.record)
@@ -54,19 +66,17 @@ def _session(args):
         for name in RECORD:
             path = Path(args.record) / name
             try:
-                mode = path.stat().st_mode
+                files[name] = _read(path, FILE_LIMIT)
             except FileNotFoundError:
-                continue
+                missing.append(path)
             except OSError as e:
                 return _refuse("cannot read %s: %s" % (path, e.strerror))
-            if not stat.S_ISREG(mode):
-                return _refuse("%s is not a file" % path)
-            files[name], problem = _load(path, FILE_LIMIT)
-            if problem:
-                return _refuse(problem)
     result = verify_session(wire, files)
     for line in result["lines"]:
         sys.stdout.write(line + "\n")
+    if result["reason"] == "IO":
+        for path in missing:
+            sys.stderr.write("not found: %s\n" % path)
     return result["exit_code"]
 
 

@@ -123,7 +123,7 @@ def main(argv=None):
         if len(raw) > 1500000:
             raise ValueError("bounded input")
         request = json.loads(raw)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         request = None
     result = assess_request(request)
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
