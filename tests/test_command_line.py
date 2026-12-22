@@ -321,3 +321,76 @@ def test_nested_native_request_is_unavailable_without_a_traceback(tmp_path, dept
         result = run(["-m", "telos_receipt.native"], tmp_path, input=raw)
         assert b"Traceback" not in result.stderr and result.stderr == b"", result.stderr[-300:]
         assert result.returncode == 2 and json.loads(result.stdout)["status"] == "UNAVAILABLE"
+
+
+def receipt_texts():
+    from telos_receipt import build_receipt
+    good = build_receipt("note", {"amount": 9000}, "a", issued_at="2026-01-01T00:00:00Z")
+    text = json.dumps(good)
+    assert text.count('"payload": ') == 1 and text.count('{"amount": 9000}') == 1
+    outer = text.replace('"payload": ', '"payload": {"amount": 10}, "payload": ', 1)
+    inner = text.replace('{"amount": 9000}', '{"amount": 10, "amount": 9000}', 1)
+    return text.encode(), {
+        "not-json": b"not json", "list": b"[1]", "cut-off": b'{"payload":', "bad-bytes": b"\xff\xfe\xfd",
+        "deep": b"[" * 200000, "repeated-outer": outer.encode(), "repeated-inner": inner.encode()}
+
+
+def test_every_kind_of_not_a_receipt_gives_the_one_named_exit_code(tmp_path):
+    from telos_receipt.__main__ import NO_MATCH
+    assert NO_MATCH == 1
+    good, rows = receipt_texts()
+    (tmp_path / "good.json").write_bytes(good)
+    first = verify_receipt(tmp_path, "good.json")
+    assert first.returncode == 0 and json.loads(first.stdout)["match"] is True
+    shape = set(json.loads(first.stdout))
+    for name, raw in rows.items():
+        (tmp_path / name).write_bytes(raw)
+        result = verify_receipt(tmp_path, name)
+        assert (name, result.returncode, result.stderr) == (name, NO_MATCH, b""), result.stderr[-300:]
+        assert result.stdout.count(b"\n") == 1
+        answer = json.loads(result.stdout)
+        assert set(answer) == shape and answer["match"] is False and answer["signature_verified"] is False
+
+
+@pytest.mark.parametrize("name,key", [("repeated-outer", "payload"), ("repeated-inner", "amount")])
+def test_repeated_key_is_named_in_the_reason(tmp_path, name, key):
+    good, rows = receipt_texts()
+    (tmp_path / "r.json").write_bytes(rows[name])
+    reason = json.loads(verify_receipt(tmp_path, "r.json").stdout)["reason"]
+    assert reason == "repeated key: " + json.dumps(key)
+
+
+def native_texts():
+    text = (ROOT / "tests" / "native-request.json").read_text()
+    request = json.loads(text)
+    flat = json.dumps(request)
+    pin = '"expected_sha256": ' + json.dumps(request["expected_sha256"])
+    assert flat.count(pin) == 1
+    outer = flat.replace(pin, '"expected_sha256": "' + "0" * 64 + '", ' + pin, 1)
+    inner = flat.replace(pin, '"expected_sha256": {"a": 1, "a": 2}', 1)
+    return flat.encode(), {
+        "not-json": b"not json", "list": b"[1]", "cut-off": b'{"receipts_base64":', "bad-bytes": b"\xff\xfe\xfd",
+        "deep": b"[" * 200000, "repeated-outer": outer.encode(), "repeated-inner": inner.encode()}
+
+
+def test_every_kind_of_bad_native_request_is_unavailable(tmp_path):
+    good, rows = native_texts()
+    first = run(["-m", "telos_receipt.native"], tmp_path, input=good)
+    assert first.returncode == 0 and json.loads(first.stdout)["status"] == "PASS"
+    for name, raw in rows.items():
+        result = run(["-m", "telos_receipt.native"], tmp_path, input=raw)
+        assert (name, result.returncode) == (name, 2) and b"Traceback" not in result.stderr, result.stderr[-300:]
+        assert result.stdout.count(b"\n") == 1 and json.loads(result.stdout)["status"] == "UNAVAILABLE"
+
+
+@pytest.mark.parametrize("name,key", [("repeated-outer", "expected_sha256"), ("repeated-inner", "a")])
+def test_repeated_key_in_a_native_request_is_named(tmp_path, name, key):
+    good, rows = native_texts()
+    result = run(["-m", "telos_receipt.native"], tmp_path, input=rows[name])
+    assert json.loads(result.stdout)["problems"] == ["REPEATED_KEY"]
+    assert result.stderr.splitlines() == [b"repeated key: " + json.dumps(key).encode()]
+
+
+def test_help_says_what_exit_1_means(tmp_path):
+    result = run(["-m", "telos_receipt", "--help"], tmp_path)
+    assert "exit 1: does not match, or is not a receipt" in " ".join(result.stdout.decode().split())

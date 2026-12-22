@@ -82,3 +82,17 @@ def test_session_section_gives_one_file_count_for_each_record_format():
     text = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
     assert "five files for a two-signature record, four for an earlier one" in text
     assert "mapping five" not in text
+
+
+def test_first_example_prints_match_and_signature(tmp_path):
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    code, = re.findall(r"python3 -c '(from telos_receipt import build_receipt, verify_receipt;.*)'", text)
+    result = run(code, tmp_path)
+    assert (result.returncode, result.stdout) == (0, "match=True signature_verified=False\n"), result.stderr
+    assert "It prints `match=True signature_verified=False`." in text
+
+
+def test_readme_says_what_exit_1_means_and_warns_about_repeated_keys():
+    text = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "exit 1: does not match, or is not a receipt" in text
+    assert "plain `json.load` keeps the last of two equal keys, so use the command for files from others" in text
