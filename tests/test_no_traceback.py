@@ -268,6 +268,35 @@ class Rows(unittest.TestCase):
         self.assertPlain(err)
         self.assertEqual(rc, 2)
 
+    def misused(self, args, fd=None, close=None):
+        rc, out, err = self.run_cmd(args, stdout=fd, close=close)
+        self.assertNotIn(b"Traceback", err)
+        self.assertNotIn(b"Exception ignored", err)
+        self.assertEqual((rc, out), (2, b""))
+        return err
+
+    def usage_errors(self):
+        return (["-m", "telos_receipt", "bogus"], RECEIPT, ["-m", "telos_receipt", "--nope"])
+
+    def test_h_usage_error_exits_2(self):
+        self.good_receipt()
+        for args in self.usage_errors():
+            self.assertIn(b"usage:", self.misused(args))
+
+    def test_h2_usage_error_exits_2_when_stdout_fails(self):
+        self.good_receipt()
+        readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
+        read, write = os.pipe()
+        os.close(read)
+        try:
+            for args in self.usage_errors():
+                self.misused(args, close=(1,))
+                self.misused(args, fd=write)
+                self.misused(args, fd=readonly)
+        finally:
+            os.close(write)
+            os.close(readonly)
+
     def test_e4_receipt_stdout_open_for_reading_only(self):
         self.good_receipt()
         readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
