@@ -808,3 +808,12 @@ def test_refusal_keeps_its_exit_code_when_standard_error_is_closed(tmp_path):
             result = run(["-m", *args], tmp_path, input=b'{"x": 1, "x": 2}', preexec_fn=before)
             assert (args, result.returncode) == (args, 2), result.stderr[-300:]
             assert bool(result.stderr) == (before is None)
+
+
+def test_native_prints_its_keys_in_order(tmp_path):
+    good, rows = native_texts()
+    for sent, status in ((good, "PASS"), (rows["list"], "UNAVAILABLE")):
+        result = run(["-m", "telos_receipt.native"], tmp_path, input=sent)
+        answer = json.loads(result.stdout)
+        assert answer["status"] == status
+        assert result.stdout == (json.dumps(answer, sort_keys=True, separators=(",", ":")) + "\n").encode()
