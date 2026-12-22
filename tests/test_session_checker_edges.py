@@ -461,7 +461,9 @@ def test_a_record_of_the_largest_allowed_size_passes(keys):
     wire = world.build()[0]
     assert len(wire) == world.checker.MAX_WIRE
     accepted(world)
-    rc, lines = world.check(wire + b"\n")
+    over = largest(keys, world.checker.MAX_WIRE + 4)
+    assert len(over.build()[0]) == world.checker.MAX_WIRE + 4
+    rc, lines = over.check()
     assert (rc, lines[0]) == (2, "UNAVAILABLE: INPUT SIZE")
 
 
