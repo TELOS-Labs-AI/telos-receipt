@@ -245,6 +245,10 @@ def command_id(value):
     return apply
 
 
+def self_loop(w):
+    w.predecessor = w.r19["purpose_sha256"] = w.successor
+
+
 def sealed(change):
     def apply(w):
         w.sealed_hook = lambda world: change(world)
@@ -365,8 +369,7 @@ CASES = {
     "M89-witness-signature": ("SIGNATURE_INVALID", sealed(
         lambda w: w.rows[4]["signature_envelope"].update(value=flip_first(w.rows[4]["signature_envelope"]["value"])))),
     "M90-root-signature": ("SIGNATURE_INVALID", root_signature_flipped),
-    "M22-transition-self-loop": ("FORMAT", trust_edit(
-        lambda w, t: t["transitions"][0].update(predecessor_pa=t["transitions"][0]["successor_pa"]))),
+    "M22-transition-self-loop": ("FORMAT", self_loop),
     "M29-receipt-json-type": ("DECISION_RECEIPT_FIELDS", receipt(verified=1, cross_origin=0)),
     "M30-amendment-extra-field": ("FORMAT", lambda w: w.amendment.update(extra_field="injected")),
     "M31-amendment-addendum": ("HEAD_MISMATCH", lambda w: w.amendment.update(addendum_sha256="0" * 64)),
