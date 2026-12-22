@@ -256,6 +256,18 @@ class Rows(unittest.TestCase):
     def test_g3_native_help_stdout_closed_broken_or_readonly(self):
         self.unhelped(NATIVE + ["--help"])
 
+    def test_e5_receipt_no_match_undelivered_is_not_exit_1(self):
+        changed = json.loads(open(self.good).read())
+        changed["payload"]["v"] = 2
+        self.undelivered(RECEIPT + [self.write("changed.json", json.dumps(changed))], (1,))
+        readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
+        try:
+            rc, _, err = self.run_cmd(RECEIPT + [os.path.join(self.home, "changed.json")], stdout=readonly)
+        finally:
+            os.close(readonly)
+        self.assertPlain(err)
+        self.assertEqual(rc, 2)
+
     def test_e4_receipt_stdout_open_for_reading_only(self):
         self.good_receipt()
         readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
