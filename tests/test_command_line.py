@@ -451,3 +451,60 @@ def test_commands_open_files_in_binary_mode_where_the_system_has_one(tmp_path):
         opened = [line for line in lines if not line.split()[1].endswith(b".py")]
         assert opened and all(line.endswith(b" %d" % (1 << 30)) for line in opened), opened
         assert (spied.returncode, spied.stdout) == (normal.returncode, normal.stdout)
+
+
+VERSION_LINE = "this command checks telos/0.1-unsigned receipts only; use telos-verify for any other receipt_version"
+
+
+def version_receipts():
+    from telos_receipt import build_receipt, compute_integrity_hash
+    good = build_receipt("note", {"amount": 9000}, "a", issued_at="2026-01-01T00:00:00Z")
+    missing = {k: v for k, v in good.items() if k != "receipt_version"}
+    inside = {"amount": 9000, "receipt_version": good["receipt_version"]}
+    made_up_02 = {
+        "receipt_version": "telos/0.2-ed25519", "kind": "note", "agent_id": "a", "payload": good["payload"],
+        "issued_at": "2026-01-01T00:00:00.000000Z", "integrity_hash": good["integrity_hash"],
+        "covered_fields": good["covered_fields"], "signing_status": "ed25519_signed",
+        "signature": {"algorithm": "ed25519", "covers": "integrity_hash", "public_key": "A" * 44, "value": "A" * 88},
+        "engine": "made-up test fixture"}
+    rows = {name: {**good, "receipt_version": value} for name, value in (
+        ("9.9-signed", "telos/9.9-signed"), ("number", 42), ("null", None),
+        ("trailing-space", "telos/0.1-unsigned "), ("other-case", "TELOS/0.1-unsigned"))}
+    rows["made-up-0.2-ed25519"] = made_up_02
+    rows["missing"] = missing
+    rows["inside-payload-only"] = {**missing, "payload": inside, "integrity_hash": compute_integrity_hash(inside)}
+    return good, rows
+
+
+VERSION_ROWS = ["9.9-signed", "made-up-0.2-ed25519", "missing", "number", "null", "trailing-space", "other-case",
+                "inside-payload-only"]
+
+
+@pytest.mark.parametrize("name", VERSION_ROWS)
+def test_receipt_of_another_version_exits_1_beside_the_good_one(tmp_path, name):
+    from telos_receipt import verify_receipt as direct
+    good, rows = version_receipts()
+    (tmp_path / "good.json").write_text(json.dumps(good))
+    (tmp_path / "other.json").write_text(json.dumps(rows[name]))
+    first = verify_receipt(tmp_path, "good.json")
+    assert (first.returncode, first.stderr) == (0, b"")
+    assert first.stdout == (json.dumps(direct(good), sort_keys=True, separators=(",", ":")) + "\n").encode()
+    assert direct(rows[name])["match"] is True
+    result = verify_receipt(tmp_path, "other.json")
+    assert (result.returncode, result.stderr, result.stdout.count(b"\n")) == (1, b"", 1), result.stdout
+    line = json.loads(result.stdout)
+    assert line["match"] is False and line["reason"] == VERSION_LINE
+    assert "telos/0.1-unsigned" in line["reason"] and "telos-verify" in line["reason"]
+    value = rows[name].get("receipt_version")
+    if value is not None and name != "trailing-space":
+        assert json.dumps(value).encode() not in result.stdout and str(value).encode() not in result.stdout
+
+
+def test_version_is_refused_before_the_hash_is_compared(tmp_path):
+    good, rows = version_receipts()
+    changed = {**rows["9.9-signed"], "payload": {"amount": 1}}
+    (tmp_path / "good.json").write_text(json.dumps(good))
+    (tmp_path / "changed.json").write_text(json.dumps(changed))
+    assert verify_receipt(tmp_path, "good.json").returncode == 0
+    result = verify_receipt(tmp_path, "changed.json")
+    assert result.returncode == 1 and json.loads(result.stdout)["reason"] == VERSION_LINE
