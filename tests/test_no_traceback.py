@@ -362,6 +362,18 @@ class Rows(unittest.TestCase):
                         self.assertNotIn(b"Exception ignored", out)
                         self.assertEqual(rc, 2)
 
+    def test_u2_usage_error_exits_2_when_stderr_closed_and_stdout_fails(self):
+        streams = self.failing_streams()
+        for args in self.usage_errors():
+            rc, out, err = self.run_cmd(args, close=(2,))
+            self.assertEqual(rc, 2)
+            self.assertIn(b"usage:", out)
+            for name, fd in streams[1:]:
+                for unbuffered in (False, True):
+                    with self.subTest(args=args, stdout=name, unbuffered=unbuffered):
+                        rc, _, _ = self.run_cmd(args, close=(2,), stdout=fd, unbuffered=unbuffered)
+                        self.assertEqual(rc, 2)
+
     def test_k_help_exits_2_with_one_line_when_stdout_fails(self):
         streams = self.failing_streams()
         for args in (["-m", "telos_receipt", "--help"], RECEIPT + ["--help"], SESSION + ["--help"], NATIVE + ["--help"]):
