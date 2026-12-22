@@ -27,7 +27,9 @@ python3 -m pip install telos-receipt            # envelope API, no dependencies
 python3 -m pip install 'telos-receipt[native]'  # native receipts and signed sessions
 ```
 
-Requires Python 3.10 or later.
+The envelope API needs Python 3.10 or later and no other package. `verify_session`
+needs Python 3.11 or later. The `[native]` extra adds `cryptography` 50.0.2 or
+later, which native receipt checks and Ed25519 session signatures use.
 
 ### From a clone
 
@@ -39,7 +41,8 @@ python3 -c 'from telos_receipt import build_receipt, verify_receipt; print(verif
 
 For native receipts or signed sessions, install the extra from the same directory
 with `python3 -m pip install '.[native]'`. To check the bundled native receipt, run
-`python3 -m telos_receipt.native < tests/native-request.json`.
+`python3 -m telos_receipt.native < tests/native-request.json`
+(https://github.com/TELOS-Labs-AI/telos-receipt/blob/main/tests/native-request.json).
 
 ## The envelope
 
@@ -101,6 +104,13 @@ reports `signature_verified: false` and the library's own unsigned
 
 ## TES session downloads
 
+`verify_session` checks TES session downloads published by TELOS against the pinned
+Record of Trust files. It does not check records signed with your own keys.
+Purpose-approval verification is not in this version. A download starts with the
+line `TES-SESSION-BUNDLE/1` or `TES-SESSION-BUNDLE/2`. A copy of the five Record
+files and a signed sample download is in the repository at
+https://github.com/TELOS-Labs-AI/telos-receipt/tree/main/tests/fixtures/signed-session.
+
 `verify_session(wire, public_files=None)` takes the download as bytes. For a signed
 download, supply a dictionary mapping Record of Trust filenames to their original
 bytes: five files for a two-signature record, four for an earlier one. The checker compares each file with its published digest.
@@ -113,10 +123,9 @@ Both must verify. A record with only one is refused. The fifth file,
 `trust/slh-dsa/witness-enrollment.json`, enrolls the second key. Earlier
 records keep their original checks and do not need it.
 
-The standalone site checker requires `cryptography==48.0.1`. With 50.0.2 it
-reports `UNAVAILABLE: DEPENDENCY` (exit 2) on the published signed sample.
-The SDK's native extra requires `cryptography>=50.0.2`. With 50.0.2 the SDK
-verifies that sample (exit 0) and rejects the changed-signature sample (exit 1).
+The standalone checker on the session verification guide pins its own `cryptography`
+version. This package does not use that pin: with the `[native]` extra it verifies
+the published signed sample (exit 0) and rejects the changed-signature sample (exit 1).
 
 For a two-signature record, put the download beside a `record-bundle` folder
 that holds all five files:
@@ -135,6 +144,10 @@ result = verify_session(Path("tes-session-bundle.txt").read_bytes(), public_file
 print(*result["lines"], sep="\n")
 print("exit_code", result["exit_code"])
 ```
+
+From the command line, `python3 -m telos_receipt verify-session tes-session-bundle.txt --record record-bundle`
+prints the same lines and exits with the same code. Without `--record` no Record
+files are supplied.
 
 An earlier, one-signature record needs four:
 
@@ -172,7 +185,9 @@ the Record files and the scope of each check.
 
 ## Signed receipts
 
-This package writes unsigned `telos/0.1-unsigned` receipts only. Signing is not a
+This package signs nothing. Today `telos/0.2-ed25519` receipts are written by
+`telos_sign.py` in the telos-verify repository, and no public tool writes
+`telos/0.3-ed25519`. This package writes unsigned `telos/0.1-unsigned` receipts only. Signing is not a
 fill-in of the `signature` field on a 0.1 receipt: telos-verify defines signed
 receipts as separate versions (`telos/0.2-ed25519`, and `telos/0.3-ed25519`, which
 adds payload fields and uses a different verdict vocabulary), and it reports a
@@ -205,7 +220,12 @@ print(f"match={result['match']} signature_verified={result['signature_verified']
 ```
 
 It prints `match=True signature_verified=False`. A match means the supplied
-payload matches the recorded hash.
+payload matches the recorded hash. A match covers the payload and its
+`integrity_hash` only, not the outer fields (`agent_id`, `signature`,
+`signing_status` and the rest of the envelope): changing those still gives
+`match=True`. `verify_receipt` returns these keys: `match`, `stated_integrity_hash`,
+`recomputed_integrity_hash`, `covered_fields`, `signature_verified`, `signing_status`,
+`note` and `reason`.
 
 Now change one number in a copy and leave its hash alone:
 
@@ -222,6 +242,16 @@ print(f"match={verify_receipt(changed)['match']}")
 
 It prints `match=False`. Anyone who edits the payload can also replace the hash,
 so a match says nothing about who wrote the receipt.
+
+The same check from the command line prints the full result as one line of JSON:
+
+```bash
+python3 -m telos_receipt verify-receipt receipt.json   # exit 0, "match":true
+python3 -m telos_receipt verify-receipt changed.json   # exit 1, "match":false
+```
+
+`python3 -m telos_receipt --help` lists the commands. `verify-receipt` checks the payload
+hash only; telos-verify is the full receipt check.
 
 To check both files with the independent verifier:
 
@@ -259,7 +289,7 @@ telos-verify across files, not here.
 | every payload number | integers within ±(2^53 − 1); floats not `-0.0` and, unless zero, with 0.0001 <= abs(x) < 1e16 | `TV-CANON-001` | both, payload of any `kind` | `ValueError` |
 | every payload string and key | no unpaired UTF-16 surrogate (a surrogate pair is accepted); a key written as a surrogate pair must not repeat another key or change the key order once parsed | `TV-CANON-002`; `TV-PARSE-001` (repeats), `TV-HASH-004` (reorders) | both, payload of any `kind` | `ValueError` |
 
-`tests/test_cross_verifier.py` checks these rows against the telos-verify CLI (set
+`tests/test_cross_verifier.py` (https://github.com/TELOS-Labs-AI/telos-receipt/blob/main/tests/test_cross_verifier.py) checks these rows against the telos-verify CLI (set
 `TELOS_VERIFY` to a telos-verify checkout; without it those tests are skipped). For
 each row, and for each builder the row applies to, at least one input is refused by
 the builder, and the same receipt assembled by hand fails the CLI (exit 1 or 2).
@@ -288,8 +318,18 @@ Score ranges are not checked: on `telos/0.1-unsigned` the verifier imposes none.
 
 A native-v2 receipt is the JSON Lines receipt format written by the TELOS fork of
 [hermes-agent](https://github.com/TELOS-Labs-AI/hermes-agent) (one receipt per
-line, each linked to its predecessor by hash). `tests/native-request.json` in this
-repository is a complete sample request.
+line, each linked to its predecessor by hash). To try it with the wheel alone,
+run this from an empty folder:
+
+```bash
+python3 -m telos_receipt.native <<'EOF'
+{"receipts_base64":"eyJhcGlfcmVxdWVzdF9pZCI6ImRlbW8tcmVxdWVzdCIsImFyZ3MiOnsicGF0aCI6ImZpeHR1cmUudHh0In0sImNhbm9uaWNhbF9pbnB1dF9oYXNoIjoiOTk3NjdlYWZiOGRjZjg3YjllNWVhNTBhNTZlNmJkZTA0MTgyZmZhZmIzZWQ3YTU4ZGRiMjcxYjM4ZmMxMmM2ZSIsImNsYXNzaWZpY2F0aW9uIjp7ImFjdGlvbl90ZXh0IjoiUmVhZCBzeW50aGV0aWMgZml4dHVyZSIsImlzX2Nyb3NzX2dyb3VwIjpmYWxzZSwicmlza190aWVyIjoibG93IiwidG9vbF9ncm91cCI6ImZpbGVzeXN0ZW0ifSwiY29uZmlnX2hhc2giOiIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyIiwicGFfaGFzaCI6IjExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEiLCJwcmV2aW91c19yZWNlaXB0X2hhc2giOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicHJvZmlsZV9pZCI6ImRlbW8tcHJvZmlsZSIsInJlY2VpcHRfaGFzaCI6IjhjM2FjNDExYTFkNzYzYjExYmM2MWE0ZDEyNjRhOTgxNmM1MzBhYjQyOTk4MWM2MDk0ZDAwOTIwNDRhYzc4M2QiLCJzY2hlbWFfdmVyc2lvbiI6InRlbG9zLm9wZXJhdGlvbmFsLnRvb2xfY2FsbC52MiIsInNjb3Jlcl9tb2RlbF9oYXNoIjoiMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMyIsInNjb3Jlcl92ZXJzaW9uIjoic3ludGhldGljLWZpeHR1cmUiLCJzZXNzaW9uX2lkIjoiZGVtby1zZXNzaW9uIiwidGFza19pZCI6ImRlbW8tdGFzayIsInRvb2xfY2FsbF9pZCI6ImRlbW8tY2FsbCIsInRvb2xfbmFtZSI6InJlYWRfZmlsZSIsInR1cm5faWQiOiJkZW1vLXR1cm4iLCJ2ZXJkaWN0Ijp7ImRlY2lzaW9uIjoiRVhFQ1VURSIsInNjb3JlIjowLjV9LCJ2ZXJkaWN0X2hhc2giOiI1YjdkNWU4ZTc4NTg0YTUyNGFiODdjMzE4ZDUyNmJmMjBlOTRjZjIyYzhmNjNiZmQ2NzYxN2Y2NWJmYzFlZTlmIiwidmVyc2lvbiI6Mn0K","expected_sha256":"f3ba0432cb1bd167ab07cf3c7d96ad1b488516024da1212cafbc579e32b966a6","start_previous":"0000000000000000000000000000000000000000000000000000000000000000"}
+EOF
+```
+
+It prints one line of JSON whose `status` is `PASS`, and exits 0. The same request
+is `tests/native-request.json` in the repository
+(https://github.com/TELOS-Labs-AI/telos-receipt/blob/main/tests/native-request.json).
 
 To use `verify_native_receipts`, install the native extra with `python3 -m pip install 'telos-receipt[native]'`.
 Pass a JSON object with exactly these supported fields:
@@ -320,6 +360,8 @@ does not establish authenticity.
 
 `python3 -m telos_receipt.native` reads this request from standard input and emits
 the same JSON result (exit 0 for `PASS`, 1 for `FAIL`, 2 for `UNAVAILABLE`).
+`--help` prints its usage and exits 0. Run from a terminal with nothing piped in, it
+prints its usage and exits 2.
 Vendored verifier attribution and the MIT permission notice are in `NOTICE`.
 
 ## Related TELOS packages

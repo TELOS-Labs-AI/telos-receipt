@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.1.4
+
+- Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function, prints its result and exits with its code. What either function accepts or refuses is unchanged.
+
+- `python -m telos_receipt.native --help` prints usage and exits 0 without reading standard input. Run from a terminal with nothing piped in, it prints usage and exits 2. Piped input gives the same result as before.
+
+- README: a native sample that runs with the wheel alone, full links for repository files, what a `verify_receipt` match covers and every key it returns, what `verify_session` checks, and the Python and `cryptography` versions for each extra.
+
 ## 0.1.3
 
 - Add `verify_session` to check a TES session download offline with published Record of Trust files. Records at commissioning row 97 or later must carry valid Ed25519 and SLH-DSA-SHA2-128s signatures; earlier records keep their original checks.
