@@ -508,3 +508,113 @@ def test_version_is_refused_before_the_hash_is_compared(tmp_path):
     assert verify_receipt(tmp_path, "good.json").returncode == 0
     result = verify_receipt(tmp_path, "changed.json")
     assert result.returncode == 1 and json.loads(result.stdout)["reason"] == VERSION_LINE
+
+
+def write_good_receipt(tmp_path):
+    from telos_receipt import build_receipt
+    receipt = build_receipt("note", {"v": 1}, "a", issued_at="2026-01-01T00:00:00Z")
+    (tmp_path / "good.json").write_text(json.dumps(receipt))
+
+
+def assert_good_receipt_exits_0(tmp_path):
+    write_good_receipt(tmp_path)
+    good = verify_receipt(tmp_path, "good.json")
+    assert (good.returncode, good.stderr) == (0, b"") and json.loads(good.stdout)["match"] is True
+
+
+def words(raw):
+    return " ".join(raw.decode().split())
+
+
+def built(payload):
+    from telos_receipt import build_receipt
+    try:
+        return build_receipt("note", payload, "a", issued_at="2026-01-01T00:00:00Z")
+    except ValueError as e:
+        return str(e)
+
+
+def test_builder_takes_two_keys_and_refuses_a_key_that_sorts_differently_once_parsed(tmp_path):
+    good = built({"b": 1, "\ud83d\ude00": 2})
+    assert type(good) is dict, good
+    (tmp_path / "two.json").write_text(json.dumps(good))
+    result = verify_receipt(tmp_path, "two.json")
+    assert (result.returncode, result.stderr) == (0, b"") and json.loads(result.stdout)["match"] is True
+    refused = built({"\uffff": 1, "\ud83d\ude00": 2})
+    assert type(refused) is str and refused.startswith("TV-HASH-004"), refused
+
+
+def test_no_command_is_a_usage_error_with_exit_2(tmp_path):
+    assert_good_receipt_exits_0(tmp_path)
+    result = run(["-m", "telos_receipt"], tmp_path)
+    assert result.returncode == 2, result.stderr[-200:]
+    assert result.stdout == b""
+    last = result.stderr.splitlines()[-1]
+    assert last == b"python -m telos_receipt: error: the following arguments are required: COMMAND"
+
+
+def test_help_describes_verify_session_and_its_record_option(tmp_path):
+    assert_good_receipt_exits_0(tmp_path)
+    top = run(["-m", "telos_receipt", "--help"], tmp_path)
+    assert (top.returncode, top.stderr) == (0, b"")
+    assert "verify-session check a TES session download; exit code as verify_session" in words(top.stdout)
+    session = verify_session(tmp_path, "--help")
+    assert (session.returncode, session.stderr) == (0, b"")
+    assert "--record DIR" in words(session.stdout)
+    assert "folder holding the Record of Trust files" in words(session.stdout)
+    bare = verify_session(tmp_path, str(SAMPLE), "--record")
+    assert (bare.returncode, bare.stdout) == (2, b"")
+
+
+def test_two_repeated_keys_name_the_first(tmp_path):
+    assert_good_receipt_exits_0(tmp_path)
+    (tmp_path / "two.json").write_bytes(b'{"x": 1, "x": 2, "y": 1, "y": 2}')
+    result = verify_receipt(tmp_path, "two.json")
+    assert (result.returncode, result.stderr) == (1, b"")
+    assert json.loads(result.stdout)["reason"] == 'repeated key: "x"'
+
+
+def test_two_repeated_keys_in_a_native_request_name_the_first(tmp_path):
+    good, _ = native_texts()
+    first = run(["-m", "telos_receipt.native"], tmp_path, input=good)
+    assert (first.returncode, first.stderr) == (0, b"")
+    result = run(["-m", "telos_receipt.native"], tmp_path, input=b'{"x": 1, "x": 2, "y": 1, "y": 2}')
+    assert result.returncode == 2 and json.loads(result.stdout)["problems"] == ["REPEATED_KEY"]
+    assert result.stderr == b'repeated key: "x"\n'
+
+
+def test_refusal_ends_its_line(tmp_path):
+    assert_good_receipt_exits_0(tmp_path)
+    result = verify_receipt(tmp_path, "missing.json")
+    assert (result.returncode, result.stdout) == (2, b"")
+    assert result.stderr.endswith(b"\n") and result.stderr.count(b"\n") == 1, result.stderr
+
+
+def test_native_short_help_exits_0_beside_a_request_that_is_read(tmp_path):
+    good, _ = native_texts()
+    first = run(["-m", "telos_receipt.native"], tmp_path, input=good)
+    assert first.returncode == 0 and json.loads(first.stdout)["status"] == "PASS"
+    empty = run(["-m", "telos_receipt.native"], tmp_path, input=b"")
+    assert empty.returncode == 2 and json.loads(empty.stdout)["status"] == "UNAVAILABLE"
+    result = run(["-m", "telos_receipt.native", "-h"], tmp_path, input=b"")
+    assert (result.returncode, result.stderr) == (0, b""), result.stdout[-200:]
+    assert result.stdout.startswith(b"usage: python -m telos_receipt.native")
+
+
+def native_exit_value(cwd, *args, **kw):
+    code = ("import runpy, sys\n"
+            "sys.argv = ['telos_receipt.native', *sys.argv[1:]]\n"
+            "try:\n"
+            "    runpy.run_module('telos_receipt.native', run_name='__main__')\n"
+            "except SystemExit as e:\n"
+            "    sys.stderr.write(repr(e.code))\n"
+            "    raise\n")
+    result = run(["-c", code, *args], cwd, **kw)
+    return result.returncode, result.stderr
+
+
+def test_native_command_ends_with_a_number_after_help(tmp_path):
+    good, _ = native_texts()
+    assert native_exit_value(tmp_path, input=good) == (0, b"0")
+    assert native_exit_value(tmp_path, input=b"") == (2, b"2")
+    assert native_exit_value(tmp_path, "--help", input=b"") == (0, b"0")
