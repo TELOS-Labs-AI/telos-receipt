@@ -237,3 +237,12 @@ def test_unreadable_record_folder_exits_2_with_one_line(tmp_path, folder):
         assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), b"cannot read")
     finally:
         (record / folder).chmod(0o755)
+
+
+def test_empty_receipt_file_reaches_the_checker(tmp_path):
+    from telos_receipt import verify_receipt as direct
+    (tmp_path / "empty.json").write_bytes(b"")
+    result = verify_receipt(tmp_path, "empty.json")
+    expected = direct(b"")
+    assert result.stderr == b"" and result.returncode == (0 if expected["match"] else 1)
+    assert json.loads(first_line(result.stdout)) == expected
