@@ -22,6 +22,8 @@
 
 - A Record file over the size limit now gives the same answer as `verify_session` instead of stopping the command.
 
+- `verify-receipt` exits 1 when `receipt_version` is missing or is not exactly `telos/0.1-unsigned`, before the hash is compared. The line says the command checks `telos/0.1-unsigned` receipts only and points to telos-verify. `verify_receipt()` is unchanged and still checks the payload hash alone.
+
 - Files are opened where the system has no `O_NONBLOCK`, and in binary mode where the system has `O_BINARY`.
 
 - README: the first example prints `match=True signature_verified=False`, and a sentence warns that plain `json.load` keeps the last of two equal keys.

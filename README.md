@@ -252,8 +252,10 @@ python3 -m telos_receipt verify-receipt changed.json   # exit 1, "match":false
 
 `python3 -m telos_receipt --help` lists the commands. `verify-receipt` checks the payload
 hash only; telos-verify is the full receipt check. It exits 0 on a match; exit 1: does not match, or is not a receipt
-(not JSON, cut off, nested too deep, or a key written twice); exit 2: the file cannot be opened or read whole, or is
-not a plain file. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
+(not JSON, cut off, nested too deep, a key written twice, or a `receipt_version` that is not exactly
+`telos/0.1-unsigned`); exit 2: the file cannot be opened or read whole, or is not a plain file. The command checks
+`telos/0.1-unsigned` receipts only; use telos-verify for any other version. `verify_receipt()` in Python checks the
+payload hash alone and does not read `receipt_version`. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
 keys, so use the command for files from others.
 
 To check both files with the independent verifier:
