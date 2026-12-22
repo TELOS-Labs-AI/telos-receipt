@@ -1,5 +1,6 @@
 import argparse
 import json
+import stat
 import sys
 from pathlib import Path
 
@@ -12,20 +13,26 @@ WIRE_LIMIT = 4000000
 FILE_LIMIT = 512000
 
 
-def _read(path, limit):
-    with open(path, "rb") as f:
-        return f.read(limit + 1)
+def _load(path, limit):
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(limit + 1)
+    except OSError as e:
+        return None, "cannot read %s: %s" % (path, e.strerror)
+    if len(raw) > limit:
+        return None, "%s is too large: over %d bytes" % (path, limit)
+    return raw, None
+
+
+def _refuse(problem):
+    sys.stderr.write(problem + "\n")
+    return 2
 
 
 def _receipt(args):
-    try:
-        raw = _read(args.file, WIRE_LIMIT)
-    except OSError as e:
-        sys.stderr.write("cannot read %s: %s\n" % (args.file, e.strerror))
-        return 2
-    if len(raw) > WIRE_LIMIT:
-        sys.stderr.write("%s is larger than %d bytes\n" % (args.file, WIRE_LIMIT))
-        return 2
+    raw, problem = _load(args.file, WIRE_LIMIT)
+    if problem:
+        return _refuse(problem)
     try:
         receipt = json.loads(raw)
     except (ValueError, UnicodeError):
@@ -36,18 +43,27 @@ def _receipt(args):
 
 
 def _session(args):
-    try:
-        wire = _read(args.file, WIRE_LIMIT)
-    except OSError as e:
-        sys.stderr.write("cannot read %s: %s\n" % (args.file, e.strerror))
-        return 2
+    wire, problem = _load(args.file, WIRE_LIMIT)
+    if problem:
+        return _refuse(problem)
     files = None
     if args.record is not None:
+        if not Path(args.record).is_dir():
+            return _refuse("%s is not a folder" % args.record)
         files = {}
         for name in RECORD:
             path = Path(args.record) / name
-            if path.is_file():
-                files[name] = _read(path, FILE_LIMIT)
+            try:
+                mode = path.stat().st_mode
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                return _refuse("cannot read %s: %s" % (path, e.strerror))
+            if not stat.S_ISREG(mode):
+                return _refuse("%s is not a file" % path)
+            files[name], problem = _load(path, FILE_LIMIT)
+            if problem:
+                return _refuse(problem)
     result = verify_session(wire, files)
     for line in result["lines"]:
         sys.stdout.write(line + "\n")
