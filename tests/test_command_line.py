@@ -618,3 +618,23 @@ def test_native_command_ends_with_a_number_after_help(tmp_path):
     assert native_exit_value(tmp_path, input=good) == (0, b"0")
     assert native_exit_value(tmp_path, input=b"") == (2, b"2")
     assert native_exit_value(tmp_path, "--help", input=b"") == (0, b"0")
+
+
+def test_native_reads_its_input_when_its_own_name_is_a_help_flag(tmp_path):
+    import base64
+    good, _ = native_texts()
+    request = json.loads(good)
+    changed = base64.b64encode(base64.b64decode(request["receipts_base64"]) + b" ").decode()
+    tampered = json.dumps({**request, "receipts_base64": changed}).encode()
+    usage = run(["-m", "telos_receipt.native", "-h"], tmp_path, input=tampered)
+    assert (usage.returncode, usage.stderr) == (0, b"") and usage.stdout.startswith(b"usage: ")
+    seen = []
+    for name in ("-h", "--help"):
+        (tmp_path / name).write_text("import runpy, sys\nsys.stderr.write(sys.argv[0])\n"
+                                     "runpy.run_module('telos_receipt.native', run_name='__main__')\n")
+        for sent in (b"", tampered, good):
+            result = run(["--", name], tmp_path, input=sent)
+            status = json.loads(result.stdout)["status"] if result.stdout.startswith(b"{") else "USAGE"
+            seen.append((result.stderr.decode(), result.returncode, status))
+    assert seen == [("-h", 2, "UNAVAILABLE"), ("-h", 1, "FAIL"), ("-h", 0, "PASS"),
+                    ("--help", 2, "UNAVAILABLE"), ("--help", 1, "FAIL"), ("--help", 0, "PASS")]
