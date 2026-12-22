@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import RECEIPT_VERSION, _pairs, _result, verify_receipt
+from ._streams import deliver, say
 from .session import verify_session
 
 RECORD = ("ROOT-KEY.md", "entries/commissioning/15.json", "entries/commissioning/18.json",
@@ -39,8 +40,16 @@ def _load(path, limit):
 
 
 def _refuse(problem):
-    sys.stderr.write(problem + "\n")
+    say(sys.stderr, problem + "\n")
     return 2
+
+
+def _line(result):
+    try:
+        return json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (ValueError, RecursionError):
+        return json.dumps(dict(result, stated_integrity_hash=None), sort_keys=True, separators=(",", ":"),
+                          allow_nan=False)
 
 
 def _receipt(args):
@@ -58,8 +67,7 @@ def _receipt(args):
         result = _result(False, None, VERSION_ONLY)
     else:
         result = verify_receipt(receipt)
-    sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n")
-    return 0 if result["match"] else NO_MATCH
+    return deliver(sys.stdout, sys.stderr, [_line(result)], 0 if result["match"] else NO_MATCH)
 
 
 def _session(args):
@@ -69,7 +77,11 @@ def _session(args):
     files = None
     missing = []
     if args.record is not None:
-        if not Path(args.record).is_dir():
+        try:
+            folder = Path(args.record).is_dir()
+        except OSError as e:
+            return _refuse("cannot read %s: %s" % (args.record, e.strerror))
+        if not folder:
             return _refuse("%s is not a folder" % args.record)
         files = {}
         for name in RECORD:
@@ -81,12 +93,11 @@ def _session(args):
             except OSError as e:
                 return _refuse("cannot read %s: %s" % (path, e.strerror))
     result = verify_session(wire, files)
-    for line in result["lines"]:
-        sys.stdout.write(line + "\n")
+    code = deliver(sys.stdout, sys.stderr, result["lines"], result["exit_code"])
     if result["reason"] == "IO":
         for path in missing:
-            sys.stderr.write("not found: %s\n" % path)
-    return result["exit_code"]
+            say(sys.stderr, "not found: %s\n" % path)
+    return code
 
 
 def main(argv=None):
@@ -104,7 +115,13 @@ def main(argv=None):
     session.add_argument("file")
     session.add_argument("--record", metavar="DIR", help="folder holding the Record of Trust files")
     session.set_defaults(run=_session)
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as stop:
+        if say(sys.stdout, ""):
+            return stop.code
+        say(sys.stderr, "cannot write the result to standard output\n")
+        return 2
     return args.run(args)
 
 
