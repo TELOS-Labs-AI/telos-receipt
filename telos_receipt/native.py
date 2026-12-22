@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, _pairs
 
 PINS = {
     "hermes_v2.py": "6eb37e9f8018ff98a6d4546f707de17cb64b53038a6d7311bf7ba89ab79e24bf",
@@ -102,17 +102,63 @@ def assess_request(request: object) -> dict:
 __all__ = ["__version__", "assess_request", "assess_retained_bytes"]
 
 
-def main():
-    raw = sys.stdin.buffer.read(1500001)
+USAGE = """usage: python -m telos_receipt.native < request.json
+
+Reads one JSON request from standard input: an object with receipts_base64,
+expected_sha256 and start_previous. Prints one line of JSON with the result.
+Exit 0 for PASS, 1 for FAIL, 2 for UNAVAILABLE.
+"""
+
+
+def _write(name, text):
+    try:
+        stream = getattr(sys, name)
+        stream.write(text)
+        stream.flush()
+    except (AttributeError, OSError):
+        setattr(sys, name, None)
+        return False
+    return True
+
+
+def _answer(text, code):
+    if _write("stdout", text):
+        return code
+    _write("stderr", "cannot write the result\n")
+    return 2
+
+
+def _standard_input():
+    if sys.stdin is None or sys.stdin.isatty():
+        return None
+    try:
+        return sys.stdin.buffer.read(1500001)
+    except OSError:
+        return None
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if "-h" in argv or "--help" in argv:
+        return _answer(USAGE, 0)
+    raw = _standard_input()
+    if raw is None:
+        _write("stderr", USAGE)
+        return 2
+    repeated = []
     try:
         if len(raw) > 1500000:
             raise ValueError("bounded input")
-        request = json.loads(raw)
-    except (ValueError, UnicodeError):
+        request = json.loads(raw, object_pairs_hook=_pairs(repeated))
+    except (ValueError, UnicodeError, RecursionError):
         request = None
-    result = assess_request(request)
-    sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
-    return {"PASS": 0, "FAIL": 1, "UNAVAILABLE": 2}[result["status"]]
+    if repeated:
+        _write("stderr", "repeated key: %s\n" % json.dumps(repeated[0]))
+        result = _refuse("REPEATED_KEY")
+    else:
+        result = assess_request(request)
+    return _answer(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n",
+                   {"PASS": 0, "FAIL": 1, "UNAVAILABLE": 2}[result["status"]])
 
 
 if __name__ == "__main__":

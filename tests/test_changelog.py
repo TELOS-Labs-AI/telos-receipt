@@ -7,10 +7,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_release_notes_and_distribution_version():
-    assert __version__ == "0.1.3"
+    assert __version__ == "0.1.4"
     assert f'version = "{__version__}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     notes = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## Unreleased\n", 1)[1]
-    unreleased, releases = notes.split("\n## 0.1.3\n", 1)
+    unreleased, releases = notes.split("\n## 0.1.4\n", 1)
+    newest, releases = releases.split("\n## 0.1.3\n", 1)
+    for change in ("python -m telos_receipt", "--help", "verify-session"):
+        assert change in newest and change not in unreleased and change not in releases
     current, older = releases.split("\n## 0.1.2\n", 1)
     previous = older.split("\n## ", 1)[0]
     for change in ("verify_session", "digest mismatch", "`lead_screen`", "`reason`", "`quote_miss`",

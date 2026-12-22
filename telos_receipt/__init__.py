@@ -37,7 +37,7 @@ from typing import Any
 
 from .session import verify_session
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 RECEIPT_VERSION = "telos/0.1-unsigned"
 SIGNING_STATUS = "unsigned_integrity_hash"
@@ -190,13 +190,7 @@ def _has_unpaired_surrogate(s: str) -> bool:
     return False
 
 
-def _reparse_problem(canonical: bytes) -> str | None:
-    # telos-verify parses the receipt and recomputes the canonical bytes from
-    # the parsed value. A key written as a surrogate pair becomes one astral
-    # character there, which can repeat another key or sort to a different
-    # place. Either way the receipt would fail, so name the check it would fail.
-    repeated = []
-
+def _pairs(repeated: list[str]) -> Any:
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for k, v in items:
@@ -205,8 +199,13 @@ def _reparse_problem(canonical: bytes) -> str | None:
             out[k] = v
         return out
 
+    return pairs
+
+
+def _reparse_problem(canonical: bytes) -> str | None:
+    repeated: list[str] = []
     again = json.dumps(
-        json.loads(canonical, object_pairs_hook=pairs), sort_keys=True, separators=(",", ":"), allow_nan=False
+        json.loads(canonical, object_pairs_hook=_pairs(repeated)), sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     if repeated:
         return "TV-PARSE-001: payload: a key written as a surrogate pair repeats another key once parsed"
