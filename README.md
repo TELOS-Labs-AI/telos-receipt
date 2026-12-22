@@ -263,7 +263,9 @@ keys, so use the command for files from others.
 One exit 1 is not a verdict, on any of the three commands: if standard input, output or error is a folder,
 Python itself stops before any package code runs and exits 1. Tell it apart by the missing result line (no JSON
 line, no session lines) and, when standard error is not the folder, by a `Fatal Python error: init_sys_streams`
-message on standard error.
+message on standard error. This was seen on macOS; a folder as input on Linux is untested.
+The exit codes on this page are for the command line: calling `main()` from inside another Python program with a closed
+or replaced standard stream promises none of them.
 
 To check both files with the independent verifier:
 
@@ -373,8 +375,8 @@ does not establish authenticity.
 `python3 -m telos_receipt.native` reads this request from standard input and emits
 the same JSON result (exit 0 for `PASS`, 1 for `FAIL`, 2 for `UNAVAILABLE`).
 `--help` prints its usage and exits 0. Run from a terminal with nothing piped in, it
-prints its usage and exits 2. Standard input that is closed or cannot be read counts as empty input
-(`UNAVAILABLE`, exit 2). If the result cannot be written to standard output, it exits 2.
+prints its usage and exits 2. Standard input that is closed, cannot be read, or is a non-blocking pipe with nothing
+written yet counts as empty input (`UNAVAILABLE`, exit 2). If the result cannot be written to standard output, it exits 2.
 Vendored verifier attribution and the MIT permission notice are in `NOTICE`.
 
 ## Related TELOS packages
