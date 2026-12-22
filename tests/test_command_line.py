@@ -331,9 +331,14 @@ def receipt_texts():
     assert text.count('"payload": ') == 1 and text.count('{"amount": 9000}') == 1
     outer = text.replace('"payload": ', '"payload": {"amount": 10}, "payload": ', 1)
     inner = text.replace('{"amount": 9000}', '{"amount": 10, "amount": 9000}', 1)
+    escaped_outer = text.replace('"payload": ', '"payload": {"amount": 10}, "\\u0070ayload": ', 1)
+    escaped_inner = text.replace('{"amount": 9000}', '{"amount": 10, "\\u0061mount": 9000}', 1)
+    in_list = text.replace('{"amount": 9000}', '{"amount": [{"k": 1, "k": 2}]}', 1)
     return text.encode(), {
         "not-json": b"not json", "list": b"[1]", "cut-off": b'{"payload":', "bad-bytes": b"\xff\xfe\xfd",
-        "deep": b"[" * 200000, "repeated-outer": outer.encode(), "repeated-inner": inner.encode()}
+        "deep": b"[" * 200000, "repeated-outer": outer.encode(), "repeated-inner": inner.encode(),
+        "repeated-escaped-outer": escaped_outer.encode(), "repeated-escaped-inner": escaped_inner.encode(),
+        "repeated-in-list": in_list.encode()}
 
 
 def test_every_kind_of_not_a_receipt_gives_the_one_named_exit_code(tmp_path):
@@ -353,7 +358,9 @@ def test_every_kind_of_not_a_receipt_gives_the_one_named_exit_code(tmp_path):
         assert set(answer) == shape and answer["match"] is False and answer["signature_verified"] is False
 
 
-@pytest.mark.parametrize("name,key", [("repeated-outer", "payload"), ("repeated-inner", "amount")])
+@pytest.mark.parametrize("name,key", [("repeated-outer", "payload"), ("repeated-inner", "amount"),
+                                      ("repeated-escaped-outer", "payload"), ("repeated-escaped-inner", "amount"),
+                                      ("repeated-in-list", "k")])
 def test_repeated_key_is_named_in_the_reason(tmp_path, name, key):
     good, rows = receipt_texts()
     (tmp_path / "r.json").write_bytes(rows[name])
