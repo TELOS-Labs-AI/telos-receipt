@@ -238,6 +238,13 @@ def edit(index, **changes):
     return lambda w: w.rows[index].update(changes)
 
 
+def command_id(value):
+    def apply(w):
+        w.decision["command_id"] = value
+        w.decision["chamber_receipt"]["command_id"] = value
+    return apply
+
+
 def sealed(change):
     def apply(w):
         w.sealed_hook = lambda world: change(world)
@@ -367,7 +374,7 @@ CASES = {
     "M33-consumer-accepted-text": ("FORMAT", evidence(accepted="yes")),
     "M34-amendment-before-approval": ("FORMAT", lambda w: w.amendment.update(timestamp="2026-12-20T08:59:59Z")),
     "M43-decision-extra-field": ("DECISION_FIELDS", edit(5, extra_field="injected")),
-    "M44-command-id-suffix": ("DECISION_FIELDS", edit(5, command_id="cmd_0000000000000025_TRAILING")),
+    "M44-command-id-suffix": ("DECISION_FIELDS", command_id("cmd_0000000000000025_TRAILING")),
     "M46-receipt-extra-field": ("DECISION_RECEIPT_FIELDS", receipt(extra_rcpt_field=1)),
     "M47-receipt-credential": ("DECISION_CREDENTIAL", receipt(credential_id_hash="0" * 64)),
     "M49-receipt-digest": ("DECISION_RECEIPT_DIGEST", lambda w: setattr(w, "forged_receipt_digest", "9" * 64)),
