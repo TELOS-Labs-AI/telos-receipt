@@ -7,7 +7,11 @@ def passed(path):
                for case in ElementTree.parse(path).iter("testcase"))
 
 
+def floor(version):
+    return 500 if version >= (3, 11) else 300
+
+
 if __name__ == "__main__":
-    count, least = passed(sys.argv[1]), int(sys.argv[2])
+    count, least = passed(sys.argv[1]), floor(sys.version_info)
     print("%d tests passed, at least %d needed" % (count, least))
     sys.exit(count < least)
