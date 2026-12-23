@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from telos_receipt import build_receipt  # noqa: E402
+from telos_receipt.__main__ import UNSHOWN  # noqa: E402
+from telos_receipt.native import USAGE  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "signed-session"
 SAMPLE = FIXTURE / "tes-signed-sample.txt"
@@ -20,6 +22,30 @@ SESSION = ["-m", "telos_receipt", "verify-session"]
 NATIVE = ["-m", "telos_receipt.native"]
 REQUEST = json.dumps({"receipts_base64": "", "expected_sha256": "0" * 64, "start_previous": "0" * 64}).encode()
 DEPTH = 110000
+posix = unittest.skipIf(os.name != "posix", "needs a POSIX system")
+PLAIN = """import argparse, os, sys
+real = argparse.ArgumentParser.parse_args
+def plain(self, args=None, namespace=None):
+    self.__class__ = argparse.ArgumentParser
+    for action in self._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for command in action.choices.values():
+                command.__class__ = argparse.ArgumentParser
+    try:
+        real(self, args, namespace)
+    except SystemExit as stop:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(stop.code)
+argparse.ArgumentParser.parse_args = plain
+from telos_receipt.__main__ import main
+main()
+os._exit(99)
+"""
+
+
+def shown(text):
+    return text.replace("\n", os.linesep).encode()
 
 
 def _no_constant(name):
@@ -32,9 +58,11 @@ def strict(line):
 
 class Rows(unittest.TestCase):
     def setUp(self):
-        self.home = tempfile.mkdtemp(dir="/private/tmp", prefix="sdknext-row-")
+        self.home = tempfile.mkdtemp(prefix="receipt-row-")
         self.addCleanup(shutil.rmtree, self.home, True)
         self.env = {"HOME": self.home, "PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT)}
+        if "SYSTEMROOT" in os.environ:
+            self.env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         good = build_receipt("note", {"v": 1}, "a", issued_at="2026-01-01T00:00:00Z")
         self.good = self.write("good.json", json.dumps(good))
         self.base = {k: v for k, v in good.items() if k != "integrity_hash"}
@@ -45,7 +73,8 @@ class Rows(unittest.TestCase):
             f.write(text)
         return path
 
-    def run_cmd(self, args, close=None, stdin=None, stdout=None, data=None, stderr=None, unbuffered=False):
+    def run_cmd(self, args, close=None, stdin=None, stdout=None, data=None, stderr=None, unbuffered=False,
+                extra=None):
         def shut():
             for fd in close or ():
                 os.close(fd)
@@ -59,7 +88,9 @@ class Rows(unittest.TestCase):
                 kw["stderr"] = None
             if 0 in close:
                 kw["stdin"] = None
-        env = dict(self.env, PYTHONUNBUFFERED="1") if unbuffered else self.env
+        env = dict(self.env, **(extra or {}))
+        if unbuffered:
+            env["PYTHONUNBUFFERED"] = "1"
         proc = subprocess.Popen([sys.executable, *args], cwd=self.home, env=env, preexec_fn=shut if close else None,
                                 **kw)
         out, err = proc.communicate(data, timeout=60)
@@ -96,8 +127,14 @@ class Rows(unittest.TestCase):
         return result
 
     def test_a_hash_is_a_deep_list_beside_a_payload(self):
-        result = self.refused_hash(self.receipt_hash("deep.json", "[" * DEPTH + "]" * DEPTH))
-        self.assertIsNone(result["stated_integrity_hash"])
+        path = self.receipt_hash("deep.json", "[" * DEPTH + "]" * DEPTH)
+        try:
+            with open(path, encoding="utf-8") as f:
+                json.load(f)
+            stated = UNSHOWN
+        except RecursionError:
+            stated = None
+        self.assertEqual(self.refused_hash(path)["stated_integrity_hash"], stated)
 
     def test_a2_hash_is_a_deep_list_without_a_payload(self):
         result = self.refused_hash(self.receipt_hash("deep2.json", "[" * DEPTH + "]" * DEPTH, with_payload=False))
@@ -111,7 +148,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(result["stated_integrity_hash"], [[1]])
 
     def test_d_hash_nan_prints_strict_json(self):
-        self.assertIsNone(self.refused_hash(self.receipt_hash("nan.json", "NaN"))["stated_integrity_hash"])
+        self.assertEqual(self.refused_hash(self.receipt_hash("nan.json", "NaN"))["stated_integrity_hash"], UNSHOWN)
 
     def test_d2_hash_infinity_prints_strict_json(self):
         self.refused_hash(self.receipt_hash("inf.json", "Infinity"))
@@ -145,6 +182,7 @@ class Rows(unittest.TestCase):
     def test_b_record_name_too_long(self):
         self.refused_record("a" * 300, (b"cannot read", b"is not a folder"))
 
+    @posix
     def test_b2_record_inside_a_folder_with_no_permission(self):
         closed = os.path.join(self.home, "closed")
         os.mkdir(closed)
@@ -158,17 +196,21 @@ class Rows(unittest.TestCase):
     def test_b3_record_is_a_file(self):
         self.refused_record(self.good, (b"is not a folder",))
 
+    @posix
     def test_b4_record_is_a_pipe(self):
         fifo = os.path.join(self.home, "fifo")
         os.mkfifo(fifo)
         self.refused_record(fifo, (b"is not a folder",))
 
+    @posix
     def test_b5_record_is_a_device(self):
         self.refused_record("/dev/null", (b"is not a folder",))
 
+    @posix
     def test_b6_record_name_is_not_utf8(self):
         self.refused_record(os.fsdecode(os.fsencode(self.home) + b"/\xff\xfe"), (b"is not a folder",))
 
+    @posix
     def test_b7_receipt_name_is_not_utf8(self):
         self.good_receipt()
         rc, out, err = self.run_cmd(RECEIPT + [os.fsdecode(os.fsencode(self.home) + b"/\xff\xfe.json")])
@@ -184,16 +226,15 @@ class Rows(unittest.TestCase):
 
     def unreadable_native(self, **kw):
         self.good_native()
-        rc, out, err = self.run_cmd(NATIVE, **kw)
-        self.assertPlain(err)
-        result = self.assertOneStrictLine(out)
-        self.assertEqual((rc, result["status"]), (2, "UNAVAILABLE"))
-        empty_rc, empty_out, _ = self.run_cmd(NATIVE, data=b"")
-        self.assertEqual((rc, out), (empty_rc, empty_out))
+        self.assertEqual(self.run_cmd(NATIVE, **kw), (2, b"", shown(USAGE)))
+        rc, out, err = self.run_cmd(NATIVE, data=b"")
+        self.assertEqual((rc, err, self.assertOneStrictLine(out)["status"]), (2, b"", "UNAVAILABLE"))
 
+    @posix
     def test_c_native_stdin_closed(self):
         self.unreadable_native(close=(0,))
 
+    @posix
     def test_c2_native_stdin_open_for_writing_only(self):
         fd = os.open(os.path.join(self.home, "w"), os.O_WRONLY | os.O_CREAT, 0o600)
         try:
@@ -219,12 +260,15 @@ class Rows(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn(b"cannot write", err)
 
+    @posix
     def test_e_receipt_stdout_closed_or_broken(self):
         self.undelivered(RECEIPT + [self.good], (0,))
 
+    @posix
     def test_e2_session_stdout_closed_or_broken(self):
         self.undelivered(SESSION + [str(SAMPLE), "--record", str(FIXTURE)], (0, 2))
 
+    @posix
     def test_e3_native_stdout_closed_or_broken(self):
         self.undelivered(NATIVE, (1, 2), data=REQUEST)
 
@@ -249,15 +293,19 @@ class Rows(unittest.TestCase):
             os.close(write)
             os.close(readonly)
 
+    @posix
     def test_g_package_help_stdout_closed_broken_or_readonly(self):
         self.unhelped(["-m", "telos_receipt", "--help"])
 
+    @posix
     def test_g2_receipt_help_stdout_closed_broken_or_readonly(self):
         self.unhelped(RECEIPT + ["--help"])
 
+    @posix
     def test_g3_native_help_stdout_closed_broken_or_readonly(self):
         self.unhelped(NATIVE + ["--help"])
 
+    @posix
     def test_e5_receipt_no_match_undelivered_is_not_exit_1(self):
         changed = json.loads(open(self.good).read())
         changed["payload"]["v"] = 2
@@ -285,6 +333,7 @@ class Rows(unittest.TestCase):
         for args in self.usage_errors():
             self.assertIn(b"usage:", self.misused(args))
 
+    @posix
     def test_h2_usage_error_exits_2_when_stdout_fails(self):
         self.good_receipt()
         readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
@@ -299,6 +348,7 @@ class Rows(unittest.TestCase):
             os.close(write)
             os.close(readonly)
 
+    @posix
     def test_e4_receipt_stdout_open_for_reading_only(self):
         self.good_receipt()
         readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
@@ -317,18 +367,22 @@ class Rows(unittest.TestCase):
         rc, out, err = self.run_cmd(args, close=(2,), data=data)
         self.assertEqual(rc, 2)
 
+    @posix
     def test_f_receipt_stderr_closed(self):
         self.good_receipt()
         self.unheard(RECEIPT + [os.path.join(self.home, "missing.json")])
 
+    @posix
     def test_f2_session_stderr_closed(self):
         self.good_session()
         self.unheard(SESSION + [os.path.join(self.home, "missing.txt")])
 
+    @posix
     def test_f3_native_stderr_closed(self):
         self.good_native()
         self.unheard(NATIVE, data=b'{"a":1,"a":2}')
 
+    @posix
     def test_n_native_silent_nonblocking_pipe(self):
         read, write = os.pipe()
         os.set_blocking(read, False)
@@ -346,6 +400,7 @@ class Rows(unittest.TestCase):
         self.addCleanup(os.close, write)
         return (("closed", None), ("broken", write), ("read-only", readonly))
 
+    @posix
     def test_u_usage_error_exits_2_when_stderr_fails(self):
         streams = self.failing_streams()
         for args in self.usage_errors():
@@ -362,6 +417,7 @@ class Rows(unittest.TestCase):
                         self.assertNotIn(b"Exception ignored", out)
                         self.assertEqual(rc, 2)
 
+    @posix
     def test_u2_usage_error_exits_2_when_stderr_closed_and_stdout_fails(self):
         streams = self.failing_streams()
         for args in self.usage_errors():
@@ -374,6 +430,7 @@ class Rows(unittest.TestCase):
                         rc, _, _ = self.run_cmd(args, close=(2,), stdout=fd, unbuffered=unbuffered)
                         self.assertEqual(rc, 2)
 
+    @posix
     def test_k_help_exits_2_with_one_line_when_stdout_fails(self):
         streams = self.failing_streams()
         for args in (["-m", "telos_receipt", "--help"], RECEIPT + ["--help"], SESSION + ["--help"], NATIVE + ["--help"]):
@@ -389,6 +446,80 @@ class Rows(unittest.TestCase):
                         self.assertPlain(err)
                         self.assertEqual(rc, 2)
                         self.assertIn(b"cannot write", err)
+
+    @posix
+    def test_n2_native_partly_arrived_request_answers_as_empty_input(self):
+        request = (ROOT / "tests" / "native-request.json").read_bytes()
+        empty = self.run_cmd(NATIVE, data=b"")
+        whole = self.run_cmd(NATIVE, data=request)
+        self.assertEqual((empty[0], self.assertOneStrictLine(empty[1])["status"], empty[2]), (2, "UNAVAILABLE", b""))
+        self.assertNotEqual(self.assertOneStrictLine(whole[1])["problems"], strict(empty[1])["problems"])
+        for sent, answer in ((request[:1], empty), (request[:len(request) // 2], empty), (request[:-2], empty),
+                             (request, whole)):
+            read, write = os.pipe()
+            os.set_blocking(read, False)
+            try:
+                os.write(write, sent)
+                with self.subTest(sent=len(sent)):
+                    self.assertEqual(self.run_cmd(NATIVE, stdin=read), answer)
+            finally:
+                os.close(read)
+                os.close(write)
+
+    def test_t_help_and_usage_errors_are_what_plain_argparse_prints(self):
+        for args in (["--help"], ["-h"], ["verify-receipt", "--help"], ["verify-session", "--help"], [], ["bogus"],
+                     ["verify-receipt"], ["verify-session", "a", "--record"]):
+            for color in ({}, {"FORCE_COLOR": "1"}):
+                with self.subTest(args=args, color=color):
+                    plain = self.run_cmd(["-c", PLAIN, *args], extra=color)
+                    self.assertIn(b"usage", plain[1] + plain[2])
+                    self.assertEqual(plain[0], 0 if args[-1:] in (["--help"], ["-h"]) else 2)
+                    if color and sys.version_info >= (3, 14):
+                        self.assertIn(b"\x1b[", plain[1] + plain[2])
+                    self.assertEqual(self.run_cmd(["-m", "telos_receipt", *args], extra=color), plain)
+
+    def test_t2_native_help_is_its_usage_text(self):
+        for flag in ("-h", "--help"):
+            self.assertEqual(self.run_cmd(NATIVE + [flag]), (0, shown(USAGE), b""))
+
+    def test_t3_main_inside_python_still_raises_for_help_and_usage_errors(self):
+        code = ("import sys\nfrom telos_receipt.__main__ import main\ntry:\n    main(sys.argv[1:])\n"
+                "except SystemExit as stop:\n    sys.exit(40 + stop.code)\n")
+        for args, rc in ((["--help"], 40), (["verify-receipt", "-h"], 40), (["bogus"], 42)):
+            self.assertEqual(self.run_cmd(["-c", code, *args])[0], rc)
+
+    @posix
+    def test_w_answer_lost_in_a_full_nonblocking_pipe_exits_2(self):
+        changed = json.loads(Path(self.good).read_text(encoding="utf-8"))
+        changed["payload"]["v"] = 2
+        commands = ((RECEIPT + [self.good], None), (RECEIPT + [self.write("changed.json", json.dumps(changed))], None),
+                    (SESSION + [str(SAMPLE)], None), (NATIVE, REQUEST), (NATIVE + ["--help"], None),
+                    (["-m", "telos_receipt", "--help"], None), (RECEIPT + ["--help"], None), (SESSION + ["-h"], None))
+        read, write = os.pipe()
+        self.addCleanup(os.close, read)
+        self.addCleanup(os.close, write)
+        os.set_blocking(write, False)
+        for unbuffered in (False, True):
+            for args, data in commands:
+                with self.subTest(args=args, unbuffered=unbuffered):
+                    rc, out, err = self.run_cmd(args, data=data, unbuffered=unbuffered)
+                    self.assertEqual(self.run_cmd(args, data=data, unbuffered=unbuffered, stdout=write), (rc, b"", err))
+                    self.assertEqual(os.read(read, 65536), out)
+                    for size in (65536, 1):
+                        try:
+                            while True:
+                                os.write(write, b"x" * size)
+                        except BlockingIOError:
+                            pass
+                    lost = self.run_cmd(args, data=data, unbuffered=unbuffered, stdout=write)
+                    os.set_blocking(read, False)
+                    try:
+                        while os.read(read, 65536).strip(b"x") == b"":
+                            pass
+                        self.fail("the pipe took part of an answer")
+                    except BlockingIOError:
+                        pass
+                    self.assertEqual(lost, (2, b"", b"cannot write the result\n"))
 
 
 if __name__ == "__main__":
