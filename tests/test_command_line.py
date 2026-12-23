@@ -873,6 +873,7 @@ def test_exact_output_rows_hold_for_the_line_ending_of_the_system(tmp_path, monk
                         row(folder, *args)
 
 
+@pytest.mark.skipif("os.name == 'nt'", reason="Windows itself shows that the files load")
 def test_every_test_file_loads_on_a_system_that_is_not_posix(tmp_path):
     code = ("import importlib, os, sys\nfrom pathlib import Path\nimport pytest\n"
             "for name in ('pty', 'tty', 'termios', 'fcntl', 'resource', 'pwd', 'grp'):\n    sys.modules[name] = None\n"
@@ -887,3 +888,13 @@ def test_every_test_file_loads_on_a_system_that_is_not_posix(tmp_path):
     result = run(["-c", code], tmp_path)
     assert (result.returncode, result.stderr) == (0, b""), result.stderr[-600:]
     assert int(result.stdout) == len(list((ROOT / "tests").glob("test_*.py"))) > 10
+
+
+@pytest.mark.parametrize("name,skipped", [("nt", True), ("posix", False)])
+def test_the_row_for_other_systems_is_skipped_on_windows_only(monkeypatch, name, skipped):
+    mark, = [m for m in getattr(test_every_test_file_loads_on_a_system_that_is_not_posix, "pytestmark", [])
+             if m.name == "skipif"]
+    with monkeypatch.context() as m:
+        m.setattr(os, "name", name)
+        taken = eval(mark.args[0], {"os": os})
+    assert taken is skipped
