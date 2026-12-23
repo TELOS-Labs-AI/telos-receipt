@@ -6,13 +6,13 @@
 
 - A usage error exits 2 when standard error, or standard output, is closed, a broken pipe or not writable. Before, it could exit 120.
 
-- With unbuffered output, an answer that did not fit in a full non-blocking pipe was lost without an error and the command exited as if it had been read. It now exits 2.
+- With unbuffered output, an answer that did not fit in a non-blocking pipe or on a full disk was lost or cut off without an error, and the command exited as if it had been read. It now exits 2; the start of the line can still be on standard output. A stream that a Python caller puts in place of standard output is written as before.
 
-- README: names what each command does when a standard stream fails, and one exit 1 that is not a verdict: a folder given as standard input, output or error stops Python at start-up, before any package code runs.
+- README: names what each command does when a standard stream fails, and that an exit 1 with no result line is not a verdict: for example, a folder given as standard input, output or error stops Python at start-up, before any package code runs.
 
 - Tests: the exact-output rows use the line ending of the system, and rows that need a POSIX system, or Python 3.11 for session checks, are skipped by name.
 
-- The stream cases were run on CPython 3.11, 3.12, 3.14 and 3.15 on macOS. No match or no-match answer changes.
+- The stream cases were run on CPython 3.11, 3.12, 3.14 and 3.15 on macOS; 3.15 had no cryptography package, so its native and session answers were `UNAVAILABLE`. No match or no-match answer changes.
 
 ## 0.1.4
 

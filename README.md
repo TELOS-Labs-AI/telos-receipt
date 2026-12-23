@@ -261,14 +261,15 @@ written to standard output. The output line is always strict JSON: an `integrity
 payload hash alone and does not read `receipt_version`. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
 keys, so use the command for files from others.
 On all three commands, help text or a result that cannot be written to standard output (closed, a broken pipe, not
-writable, or a full non-blocking pipe) gives exit 2 and the line `cannot write the result` on standard error. A usage
+writable, or a full non-blocking pipe) gives exit 2 and the line `cannot write the result` on standard error. Exit 2 can
+leave the start of a line on standard output, cut off where the pipe or disk was full. A usage
 error exits 2, also when standard error cannot be written.
-One exit 1 is not a verdict, on any of the three commands: if standard input, output or error is a folder,
-Python itself stops before any package code runs and exits 1. Tell it apart by the missing result line (no JSON
-line, no session lines) and, when standard error is not the folder, by a `Fatal Python error: init_sys_streams`
-message on standard error. This was seen on macOS; a folder as input on Linux is untested.
+An exit 1 with no result line (no JSON line, no session lines) is not a verdict. For example, if standard input,
+output or error is a folder, Python itself stops before any package code runs and exits 1, with a
+`Fatal Python error: init_sys_streams` message when standard error is not the folder. This was seen on macOS; a folder as input on Linux is untested.
 The exit codes on this page are for the command line: calling `main()` from inside another Python program with a closed
-or replaced standard stream promises none of them.
+or replaced standard stream promises none of them. After such a call, `sys.stdout` or `sys.stderr` can be `None` if
+writing to it failed; a stream that works is left in place.
 
 To check both files with the independent verifier:
 
