@@ -21,7 +21,8 @@ RECEIPT = ["-m", "telos_receipt", "verify-receipt"]
 SESSION = ["-m", "telos_receipt", "verify-session"]
 NATIVE = ["-m", "telos_receipt.native"]
 REQUEST = json.dumps({"receipts_base64": "", "expected_sha256": "0" * 64, "start_previous": "0" * 64}).encode()
-DEPTH = 110000
+DEPTH = 1000000
+OBJECT_DEPTH = 600000
 posix = unittest.skipIf(os.name != "posix", "needs a POSIX system")
 PLAIN = """import argparse, os, sys
 real = argparse.ArgumentParser.parse_args
@@ -74,8 +75,11 @@ class Rows(unittest.TestCase):
         return path
 
     def run_cmd(self, args, close=None, stdin=None, stdout=None, data=None, stderr=None, unbuffered=False,
-                extra=None):
+                extra=None, largest=None):
         def shut():
+            if largest is not None:
+                import resource
+                resource.setrlimit(resource.RLIMIT_FSIZE, (largest, largest))
             for fd in close or ():
                 os.close(fd)
         kw = {"stdin": stdin if stdin is not None else (subprocess.PIPE if data is not None else subprocess.DEVNULL),
@@ -91,7 +95,7 @@ class Rows(unittest.TestCase):
         env = dict(self.env, **(extra or {}))
         if unbuffered:
             env["PYTHONUNBUFFERED"] = "1"
-        proc = subprocess.Popen([sys.executable, *args], cwd=self.home, env=env, preexec_fn=shut if close else None,
+        proc = subprocess.Popen([sys.executable, *args], cwd=self.home, env=env, preexec_fn=shut if close or largest is not None else None,
                                 **kw)
         out, err = proc.communicate(data, timeout=60)
         return proc.returncode, out or b"", err or b""
@@ -141,7 +145,15 @@ class Rows(unittest.TestCase):
         self.assertIn(result["reason"], ("missing required field: payload", "receipt is not a JSON object"))
 
     def test_a3_hash_is_a_deep_object(self):
-        self.refused_hash(self.receipt_hash("deep3.json", '{"a":' * DEPTH + "1" + "}" * DEPTH))
+        self.refused_hash(self.receipt_hash("deep3.json", '{"a":' * OBJECT_DEPTH + "1" + "}" * OBJECT_DEPTH))
+
+    def test_a5_hash_too_deep_to_print_is_named(self):
+        code = ("from telos_receipt.__main__ import _line\nfor levels in (3, %d):\n    deep = []\n"
+                "    for _ in range(levels):\n        deep = [deep]\n"
+                "    print(_line({'stated_integrity_hash': deep}), end='')\n" % DEPTH)
+        rc, out, err = self.run_cmd(["-c", code])
+        self.assertEqual((rc, err), (0, b""))
+        self.assertEqual([strict(line)["stated_integrity_hash"] for line in out.splitlines()], [[[[[]]]], UNSHOWN])
 
     def test_a4_shallow_list_hash_is_still_echoed(self):
         result = self.refused_hash(self.receipt_hash("shallow.json", "[[1]]"))
@@ -495,6 +507,40 @@ class Rows(unittest.TestCase):
                 "with contextlib.redirect_stdout(held):\n    rc = main(sys.argv[1:])\n"
                 "sys.exit(40 + rc if held.getvalue().endswith('}\\n') else 1)\n")
         self.assertEqual(self.run_cmd(["-c", code, "verify-receipt", self.good]), (40, b"", b""))
+        both = code.replace("with contextlib.redirect_stdout(held):", "sys.stdout = sys.__stdout__ = held\nif True:")
+        self.assertNotEqual(both, code)
+        self.assertEqual(self.run_cmd(["-c", both, "verify-receipt", self.good]), (40, b"", b""))
+
+    def test_t5_writer_keeps_the_order_of_a_stream_the_caller_made(self):
+        code = ("import io, sys\nfrom telos_receipt.native import _write\n%s"
+                "sys.stdout.write('first ')\nassert _write('stdout', 'second ')\nsys.stdout.write('third')\nsys.stdout.flush()\n")
+        made = "sys.stdout = io.TextIOWrapper(io.FileIO(1, 'w', closefd=False), encoding='utf-8')\n"
+        for stream in ("", made):
+            for unbuffered in (False, True):
+                with self.subTest(made=bool(stream), unbuffered=unbuffered):
+                    self.assertEqual(self.run_cmd(["-c", code % stream], unbuffered=unbuffered),
+                                     (0, b"first second third", b""))
+
+    def test_t6_main_inside_python_writes_to_a_raw_stream_without_a_descriptor(self):
+        code = ("import io, sys\nfrom telos_receipt.__main__ import main\nheld = []\nclass Raw(io.RawIOBase):\n"
+                "    def writable(self):\n        return True\n    def write(self, data):\n"
+                "        held.append(bytes(data))\n        return len(data)\n"
+                "mine = sys.stdout = io.TextIOWrapper(Raw(), encoding='utf-8', newline='\\n', write_through=True)\n"
+                "rc = main(sys.argv[1:])\nassert sys.stdout is mine\n"
+                "sys.__stdout__.write(b''.join(held).decode())\nsys.exit(40 + rc)\n")
+        for unbuffered in (False, True):
+            with self.subTest(unbuffered=unbuffered):
+                rc, out, err = self.run_cmd(RECEIPT + [self.good], unbuffered=unbuffered)
+                self.assertEqual((rc, self.assertOneStrictLine(out)["match"], err), (0, True, b""))
+                self.assertEqual(self.run_cmd(["-c", code, "verify-receipt", self.good], unbuffered=unbuffered), (40, out, b""))
+
+    def test_t7_failed_stream_is_none_after_main_and_a_working_one_is_kept(self):
+        code = ("import os, sys\nfrom telos_receipt.__main__ import main\nread, write = os.pipe()\nif sys.argv[1] == 'broken':\n"
+                "    os.close(read)\nmine = sys.stdout = open(write, 'w')\nmine.write('waiting')\ntry:\n    main(['bogus'])\n"
+                "except SystemExit as stop:\n    kept = {None: 1, mine: 2}[sys.stdout]\n    os._exit(40 + 10 * kept + stop.code)\n")
+        for state, rc in (("working", 62), ("broken", 52)):
+            with self.subTest(state=state):
+                self.assertEqual(self.run_cmd(["-c", code, state])[0], rc)
 
     def test_y_unbuffered_output_is_the_same_bytes(self):
         empty = os.path.join(self.home, "empty")
@@ -508,6 +554,12 @@ class Rows(unittest.TestCase):
                     buffered = self.run_cmd(args, data=data, extra=extra)
                     self.assertTrue(buffered[1] + buffered[2])
                     self.assertEqual(self.run_cmd(args, data=data, extra=extra, unbuffered=True), buffered)
+
+    def test_y3_unbuffered_output_keeps_the_error_handler_of_the_stream(self):
+        code = "import sys\nfrom telos_receipt.native import _write\nsys.exit(40 + _write('stdout', 'caf\\u00e9'))\n"
+        for unbuffered in (False, True):
+            self.assertEqual(self.run_cmd(["-c", code], extra={"PYTHONIOENCODING": "ascii:xmlcharrefreplace"},
+                                          unbuffered=unbuffered), (41, b"caf&#233;", b""))
 
     def test_y2_main_called_twice_unbuffered_writes_both_answers(self):
         code = "import sys\nfrom telos_receipt.__main__ import main\nsys.exit(40 + main(sys.argv[1:]) + main(sys.argv[1:]))\n"
@@ -555,6 +607,76 @@ class Rows(unittest.TestCase):
                     except BlockingIOError:
                         pass
                     self.assertEqual(lost, (2, b"", b"cannot write the result\n"))
+
+    def long_answer(self):
+        path = self.receipt_hash("long.json", json.dumps("h" * 20000))
+        rc, out, err = self.run_cmd(RECEIPT + [path])
+        self.assertEqual((rc, err), (1, b""))
+        self.assertGreater(len(out), 20000)
+        return RECEIPT + [path], out
+
+    def assertCutOff(self, result, got, whole):
+        self.assertEqual(result, (2, b"", b"cannot write the result\n"))
+        self.assertTrue(got)
+        self.assertLess(len(got), len(whole))
+        self.assertTrue(whole.startswith(got))
+
+    @posix
+    def test_w2_answer_cut_off_by_a_nearly_full_pipe_exits_2(self):
+        args, whole = self.long_answer()
+        read, write = os.pipe()
+        self.addCleanup(os.close, read)
+        self.addCleanup(os.close, write)
+        os.set_blocking(write, False)
+        os.set_blocking(read, False)
+        def drained():
+            got = b""
+            try:
+                while True:
+                    got += os.read(read, 65536)
+            except BlockingIOError:
+                return got.lstrip(b"x")
+        for unbuffered in (False, True):
+            with self.subTest(unbuffered=unbuffered):
+                self.assertEqual(self.run_cmd(args, stdout=write, unbuffered=unbuffered), (1, b"", b""))
+                self.assertEqual(drained(), whole)
+                for size in (65536, 1):
+                    try:
+                        while True:
+                            os.write(write, b"x" * size)
+                    except BlockingIOError:
+                        pass
+                os.read(read, 8192)
+                result = self.run_cmd(args, stdout=write, unbuffered=unbuffered)
+                self.assertCutOff(result, drained(), whole)
+
+    @posix
+    def test_w3_answer_cut_off_by_a_file_size_limit_exits_2(self):
+        args, whole = self.long_answer()
+        path = os.path.join(self.home, "out")
+        for unbuffered in (False, True):
+            for largest in (100, 9000, len(whole)):
+                with self.subTest(unbuffered=unbuffered, largest=largest):
+                    with open(path, "wb") as out:
+                        result = self.run_cmd(args, stdout=out, unbuffered=unbuffered, largest=largest,
+                                              extra={"PYTHONDONTWRITEBYTECODE": "1"})
+                    got = Path(path).read_bytes()
+                    if largest == len(whole):
+                        self.assertEqual((result, got), ((1, b"", b""), whole))
+                    else:
+                        self.assertCutOff(result, got, whole)
+
+    @posix
+    def test_v_folder_as_a_standard_stream_exits_1_without_a_result_line(self):
+        folder = os.open(self.home, os.O_RDONLY)
+        self.addCleanup(os.close, folder)
+        for args in (RECEIPT + [self.good], SESSION + [str(SAMPLE)], NATIVE + ["--help"]):
+            self.assertTrue(self.run_cmd(args)[1])
+            for name in ("stdin", "stdout", "stderr"):
+                with self.subTest(args=args, folder=name):
+                    rc, out, err = self.run_cmd(args, **{name: folder})
+                    self.assertEqual((rc, out), (1, b""))
+                    self.assertEqual(b"Fatal Python error: init_sys_streams" in err, name != "stderr")
 
 
 if __name__ == "__main__":
