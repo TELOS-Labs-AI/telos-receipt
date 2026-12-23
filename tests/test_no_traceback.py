@@ -43,6 +43,13 @@ from telos_receipt.__main__ import main
 main()
 os._exit(99)
 """
+RAISING = """import argparse, runpy, sys
+def raising(self, message, file=None):
+    if message:
+        (sys.stderr if file is None else file).write(message)
+argparse.ArgumentParser._print_message = raising
+runpy.run_module('telos_receipt', run_name='__main__')
+"""
 
 
 def shown(text):
@@ -443,6 +450,20 @@ class Rows(unittest.TestCase):
                     with self.subTest(args=args, stdout=name, unbuffered=unbuffered):
                         rc, _, _ = self.run_cmd(args, close=(2,), stdout=fd, unbuffered=unbuffered)
                         self.assertEqual(rc, 2)
+
+    @posix
+    def test_u3_usage_error_exits_2_where_argparse_lets_a_failed_write_raise(self):
+        streams = self.failing_streams()
+        for args in self.usage_errors():
+            for unbuffered in (False, True):
+                whole = self.run_cmd(args, unbuffered=unbuffered)
+                self.assertIn(b"usage:", whole[2])
+                self.assertEqual(self.run_cmd(["-c", RAISING, *args[2:]], unbuffered=unbuffered), whole)
+                for name, fd in streams:
+                    with self.subTest(args=args, stderr=name, unbuffered=unbuffered):
+                        rc, out, _ = self.run_cmd(["-c", RAISING, *args[2:]], close=(2,) if fd is None else None,
+                                                  stderr=fd, unbuffered=unbuffered)
+                        self.assertEqual((rc, b"usage:" in out), (2, fd is None))
 
     @posix
     def test_k_help_exits_2_with_one_line_when_stdout_fails(self):
