@@ -103,6 +103,12 @@ class _Parser(argparse.ArgumentParser):
     def print_help(self, file=None):
         raise SystemExit(_answer(self.format_help(), 0))
 
+    def _print_message(self, message, file=None):
+        try:
+            super()._print_message(message, file)
+        except (AttributeError, OSError):
+            pass
+
 
 def main(argv=None):
     parser = _Parser(
