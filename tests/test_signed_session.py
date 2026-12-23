@@ -3,9 +3,12 @@ import hashlib
 import sys
 from pathlib import Path
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from telos_receipt import session, verify_session
+
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
 
 
 def test_ed25519_adapter_rejects_changed_signature():
@@ -22,6 +25,7 @@ def test_ed25519_adapter_rejects_changed_signature():
     assert verify(public_hex[:-2], signature, message) is False
 
 
+@session_python
 def test_signed_session_reports_missing_crypto(monkeypatch):
     # Published TES sample and four public Record files, kept byte-exact.
     fixture = Path(__file__).parent / "fixtures" / "signed-session"

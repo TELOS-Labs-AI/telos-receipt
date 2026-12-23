@@ -6,12 +6,15 @@ signed it, so its signatures are independent of the verifier under test.
 import base64
 import hashlib
 import json
+import sys
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from telos_receipt import session, verify_session
+
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SIGNED = FIXTURES / "signed-session"
@@ -74,6 +77,7 @@ def record(monkeypatch):
 
 @pytest.mark.parametrize("index", [1, 2, 3], ids=["enrollment-link", "key-link", "session"])
 @pytest.mark.parametrize(("scheme", "reason"), [("ed", "SIGNATURE_INVALID"), ("pq", "PQ_SIGNATURE_INVALID")])
+@session_python
 def test_each_row_needs_both_signatures(record, index, scheme, reason):
     envelope = record.rows[index]["signature_envelope"]
     slot = envelope if scheme == "ed" else envelope["pq"]
@@ -124,16 +128,19 @@ CHANGES = {
 
 
 @pytest.mark.parametrize("name", CHANGES)
+@session_python
 def test_changed_record_is_refused_with_its_reason(record, name):
     reason, change = CHANGES[name]
     change(record)
     record.refuse(reason)
 
 
+@session_python
 def test_repeated_field_is_refused(record):
     record.refuse("PQ_DUPLICATE", edit=lambda raw: raw.replace(b'"pq":{', b'"pq":{"key_id":"other",', 1))
 
 
+@session_python
 def test_one_signature_row_is_refused_only_after_the_change(record):
     rows = [record.rows[0], record.one_signature_row]
     record.refuse("PQ_DOWNGRADE", rows=rows)
@@ -142,6 +149,7 @@ def test_one_signature_row_is_refused_only_after_the_change(record):
 
 
 @pytest.mark.parametrize(("scheme", "reason"), [("ed", "SIGNATURE_INVALID"), ("pq", "PQ_SIGNATURE_INVALID")])
+@session_python
 def test_enrollment_needs_both_root_signatures(record, scheme, reason):
     certificate = json.loads(record.public[record.enrollment])
     envelope = certificate["signature_envelope"]
@@ -156,6 +164,7 @@ def test_enrollment_needs_both_root_signatures(record, scheme, reason):
     ("ceremony_id", "other", False, "ROW_EDITED"),
     ("key_role", "root", True, "PQ_ROLE"),
 ])
+@session_python
 def test_enrollment_contents_are_checked_before_its_signatures(record, field, value, resealed, reason):
     certificate = json.loads(record.public[record.enrollment])
     assert certificate[field] != value
@@ -167,6 +176,7 @@ def test_enrollment_contents_are_checked_before_its_signatures(record, field, va
     record.refuse(reason)
 
 
+@session_python
 def test_enrollment_file_must_be_supplied_and_unchanged(record):
     original = record.public[record.enrollment]
     record.public[record.enrollment] = original + b" "
@@ -176,6 +186,7 @@ def test_enrollment_file_must_be_supplied_and_unchanged(record):
 
 
 @pytest.mark.parametrize("failure", ["absent", "changed"])
+@session_python
 def test_post_quantum_verifier_must_be_present_and_pinned(record, failure, tmp_path, monkeypatch):
     for source in session._CHECKER.parent.glob("*.py"):
         (tmp_path / source.name).write_bytes(source.read_bytes())

@@ -11,9 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from telos_receipt import build_receipt  # noqa: E402
-from telos_receipt.__main__ import UNSHOWN  # noqa: E402
-from telos_receipt.native import USAGE  # noqa: E402
+from telos_receipt import build_receipt
+from telos_receipt.__main__ import UNSHOWN
+from telos_receipt.native import USAGE
 
 FIXTURE = ROOT / "tests" / "fixtures" / "signed-session"
 SAMPLE = FIXTURE / "tes-signed-sample.txt"
@@ -307,7 +307,7 @@ class Rows(unittest.TestCase):
 
     @posix
     def test_e5_receipt_no_match_undelivered_is_not_exit_1(self):
-        changed = json.loads(open(self.good).read())
+        changed = json.loads(Path(self.good).read_text(encoding="utf-8"))
         changed["payload"]["v"] = 2
         self.undelivered(RECEIPT + [self.write("changed.json", json.dumps(changed))], (1,))
         readonly = os.open(os.path.join(self.home, "ro"), os.O_RDONLY | os.O_CREAT, 0o600)
@@ -487,6 +487,12 @@ class Rows(unittest.TestCase):
                 "except SystemExit as stop:\n    sys.exit(40 + stop.code)\n")
         for args, rc in ((["--help"], 40), (["verify-receipt", "-h"], 40), (["bogus"], 42)):
             self.assertEqual(self.run_cmd(["-c", code, *args])[0], rc)
+
+    def test_x_session_command_before_python_311_names_the_version(self):
+        code = ("import runpy, sys\nsys.version_info = (3, 10, 0, 'final', 0)\nsys.argv = ['x', 'verify-session', sys.argv[1]]\n"
+                "runpy.run_module('telos_receipt', run_name='__main__')\n")
+        rc, out, err = self.run_cmd(["-c", code, str(SAMPLE)])
+        self.assertEqual((rc, out.splitlines()[0], err), (2, b"UNAVAILABLE: USAGE OR PYTHON VERSION", b""))
 
     @posix
     def test_w_answer_lost_in_a_full_nonblocking_pipe_exits_2(self):
