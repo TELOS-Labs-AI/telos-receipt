@@ -255,11 +255,14 @@ python3 -m telos_receipt verify-receipt changed.json   # exit 1, "match":false
 hash only; telos-verify is the full receipt check. It exits 0 on a match; exit 1: does not match, or is not a receipt
 (not JSON, cut off, nested too deep, a key written twice, or a `receipt_version` that is not exactly
 `telos/0.1-unsigned`); exit 2: the file cannot be opened or read whole, or is not a plain file, or the result cannot be
-written to standard output (closed, a broken pipe, or not writable). The output line is always strict JSON: an
-`integrity_hash` that cannot be printed as JSON (nested too deep, `NaN`, `Infinity`) is echoed as `null`. The command checks
+written to standard output. The output line is always strict JSON: an `integrity_hash` that JSON cannot carry (`NaN`,
+`Infinity`, or nested too deep to print) is shown as `"a value this line cannot show"`. The command checks
 `telos/0.1-unsigned` receipts only; use telos-verify for any other version. `verify_receipt()` in Python checks the
 payload hash alone and does not read `receipt_version`. Code that reads a receipt itself should know that plain `json.load` keeps the last of two equal
 keys, so use the command for files from others.
+On all three commands, help text or a result that cannot be written to standard output (closed, a broken pipe, not
+writable, or a full non-blocking pipe) gives exit 2 and the line `cannot write the result` on standard error. A usage
+error exits 2, also when standard error cannot be written.
 One exit 1 is not a verdict, on any of the three commands: if standard input, output or error is a folder,
 Python itself stops before any package code runs and exits 1. Tell it apart by the missing result line (no JSON
 line, no session lines) and, when standard error is not the folder, by a `Fatal Python error: init_sys_streams`
@@ -375,8 +378,9 @@ does not establish authenticity.
 `python3 -m telos_receipt.native` reads this request from standard input and emits
 the same JSON result (exit 0 for `PASS`, 1 for `FAIL`, 2 for `UNAVAILABLE`).
 `--help` prints its usage and exits 0. Run from a terminal with nothing piped in, it
-prints its usage and exits 2. Standard input that is closed, cannot be read, or is a non-blocking pipe with nothing
-written yet counts as empty input (`UNAVAILABLE`, exit 2). If the result cannot be written to standard output, it exits 2.
+prints its usage and exits 2; standard input that is closed, cannot be read, or is a non-blocking pipe with nothing
+written yet does the same. Empty input that has ended is `UNAVAILABLE`, exit 2. On a non-blocking standard input, the
+native command judges the bytes that have arrived and does not wait for the rest.
 Vendored verifier attribution and the MIT permission notice are in `NOTICE`.
 
 ## Related TELOS packages

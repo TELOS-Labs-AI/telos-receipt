@@ -2,17 +2,17 @@
 
 ## Unreleased
 
-- README: a folder given as standard input, output or error makes Python stop at start-up with exit 1, before any package code runs; this is not a verdict. Not fixed: it happens before the package starts.
+- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help text itself is unchanged.
 
-- Tested on CPython 3.11, 3.12, 3.14 and 3.15 on macOS; 3.13 and Linux were not tested, and a folder as input on Linux is untested. The cases tested: a receipt `integrity_hash` nested too deep, `NaN`, `Infinity` or too large for a float; a `--record` folder that cannot be looked at; native standard input that is closed, open for writing only, or an empty non-blocking pipe; standard output closed, a broken pipe or read-only, for every command and its help text; standard error closed, a broken pipe or read-only for a usage error, and closed for a refusal; the help text and usage errors also with unbuffered output. In each tested case the command ends with a documented exit code and no Python traceback. No match or no-match answer changes.
+- A usage error exits 2 when standard error, or standard output, is closed, a broken pipe or not writable. Before, it could exit 120.
 
-- `verify-receipt` always prints strict JSON. An `integrity_hash` that is nested too deep to print, or is `NaN`, `Infinity` or a number too large for a float, is echoed as `null` in `stated_integrity_hash`. The answer stays `"match":false` with exit 1.
+- With unbuffered output, an answer that did not fit in a full non-blocking pipe was lost without an error and the command exited as if it had been read. It now exits 2.
 
-- The session command refuses a `--record` folder it cannot look at (a name too long, or inside a folder it may not open) with exit 2 and one line, on each Python tested.
+- README: names what each command does when a standard stream fails, and one exit 1 that is not a verdict: a folder given as standard input, output or error stops Python at start-up, before any package code runs.
 
-- `telos_receipt.native` reads standard input that is closed, cannot be read, or is a non-blocking pipe with nothing written yet as empty input: `UNAVAILABLE`, exit 2.
+- Tests: the exact-output rows use the line ending of the system, and rows that need a POSIX system, or Python 3.11 for session checks, are skipped by name.
 
-- Every command, and its help output, exits 2 with one line on standard error when standard output is closed, a broken pipe, or not writable. A result nobody could read never exits 0 or 1. A usage error exits 2 when standard error is closed, a broken pipe or not writable. A closed standard error no longer changes the exit code.
+- The stream cases were run on CPython 3.11, 3.12, 3.14 and 3.15 on macOS. No match or no-match answer changes.
 
 ## 0.1.4
 
