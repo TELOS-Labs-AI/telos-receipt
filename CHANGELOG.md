@@ -12,7 +12,7 @@
 
 - Tests: the exact-output rows use the line ending of the system, and rows that need a POSIX system, or Python 3.11 for session checks, are skipped by name.
 
-- The stream cases were run on CPython 3.10, 3.11, 3.12, 3.14 and 3.15 on macOS; 3.10 and 3.15 had no cryptography package, so their native answers, and the session answers on 3.15, were `UNAVAILABLE`. Session checks need Python 3.11, so they are `UNAVAILABLE` on 3.10. A native `PASS` was not run on 3.10. No match or no-match answer changes.
+- The stream cases were run on CPython 3.10, 3.11, 3.12, 3.14 and 3.15 on macOS; 3.15 had no cryptography package, so its native and session answers were `UNAVAILABLE`. Session checks need Python 3.11, so they are `UNAVAILABLE` on 3.10. No match or no-match answer changes.
 
 ## 0.1.4
 
