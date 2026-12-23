@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- README: a folder given as standard input, output or error makes Python stop at start-up with exit 1, before any package code runs; this is not a verdict. Not fixed: it happens before the package starts.
+
+- Tested on CPython 3.11, 3.12, 3.14 and 3.15 on macOS; 3.13 and Linux were not tested, and a folder as input on Linux is untested. The cases tested: a receipt `integrity_hash` nested too deep, `NaN`, `Infinity` or too large for a float; a `--record` folder that cannot be looked at; native standard input that is closed, open for writing only, or an empty non-blocking pipe; standard output closed, a broken pipe or read-only, for every command and its help text; standard error closed, a broken pipe or read-only for a usage error, and closed for a refusal; the help text and usage errors also with unbuffered output. In each tested case the command ends with a documented exit code and no Python traceback. No match or no-match answer changes.
+
+- `verify-receipt` always prints strict JSON. An `integrity_hash` that is nested too deep to print, or is `NaN`, `Infinity` or a number too large for a float, is echoed as `null` in `stated_integrity_hash`. The answer stays `"match":false` with exit 1.
+
+- The session command refuses a `--record` folder it cannot look at (a name too long, or inside a folder it may not open) with exit 2 and one line, on each Python tested.
+
+- `telos_receipt.native` reads standard input that is closed, cannot be read, or is a non-blocking pipe with nothing written yet as empty input: `UNAVAILABLE`, exit 2.
+
+- Every command, and its help output, exits 2 with one line on standard error when standard output is closed, a broken pipe, or not writable. A result nobody could read never exits 0 or 1. A usage error exits 2 when standard error is closed, a broken pipe or not writable. A closed standard error no longer changes the exit code.
+
 ## 0.1.4
 
 - Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function and prints its result. `verify-receipt` first refuses a repeated key or another `receipt_version`, before that call. What either function accepts or refuses is unchanged.
