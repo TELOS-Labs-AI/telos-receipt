@@ -615,15 +615,17 @@ class Rows(unittest.TestCase):
         self.assertGreater(len(out), 20000)
         return RECEIPT + [path], out
 
-    def assertCutOff(self, result, got, whole):
+    def assertCutOff(self, result, got, whole, started=True):
         self.assertEqual(result, (2, b"", b"cannot write the result\n"))
-        self.assertTrue(got)
+        self.assertTrue(got or not started)
         self.assertLess(len(got), len(whole))
         self.assertTrue(whole.startswith(got))
 
     @posix
     def test_w2_answer_cut_off_by_a_nearly_full_pipe_exits_2(self):
         args, whole = self.long_answer()
+        rc, line, err = self.run_cmd(RECEIPT + [self.good])
+        self.assertEqual((rc, err), (0, b""))
         read, write = os.pipe()
         self.addCleanup(os.close, read)
         self.addCleanup(os.close, write)
@@ -636,9 +638,11 @@ class Rows(unittest.TestCase):
                     got += os.read(read, 65536)
             except BlockingIOError:
                 return got.lstrip(b"x")
-        for unbuffered in (False, True):
-            with self.subTest(unbuffered=unbuffered):
-                self.assertEqual(self.run_cmd(args, stdout=write, unbuffered=unbuffered), (1, b"", b""))
+        for args, whole, code, room, unbuffered in ((args, whole, 1, 8192, False), (args, whole, 1, 8192, True),
+                                                    (RECEIPT + [self.good], line, 0, 40, False),
+                                                    (RECEIPT + [self.good], line, 0, 40, True)):
+            with self.subTest(room=room, unbuffered=unbuffered):
+                self.assertEqual(self.run_cmd(args, stdout=write, unbuffered=unbuffered), (code, b"", b""))
                 self.assertEqual(drained(), whole)
                 for size in (65536, 1):
                     try:
@@ -646,9 +650,9 @@ class Rows(unittest.TestCase):
                             os.write(write, b"x" * size)
                     except BlockingIOError:
                         pass
-                os.read(read, 8192)
+                os.read(read, room)
                 result = self.run_cmd(args, stdout=write, unbuffered=unbuffered)
-                self.assertCutOff(result, drained(), whole)
+                self.assertCutOff(result, drained(), whole, room == 8192 or sys.platform == "darwin")
 
     @posix
     def test_w3_answer_cut_off_by_a_file_size_limit_exits_2(self):
