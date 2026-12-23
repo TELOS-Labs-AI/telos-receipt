@@ -213,10 +213,12 @@ class Rows(unittest.TestCase):
     @posix
     def test_b7_receipt_name_is_not_utf8(self):
         self.good_receipt()
-        rc, out, err = self.run_cmd(RECEIPT + [os.fsdecode(os.fsencode(self.home) + b"/\xff\xfe.json")])
-        self.assertPlain(err)
-        self.assertEqual((rc, out), (2, b""))
-        self.assertIn(b"cannot read", err)
+        for unbuffered in (False, True):
+            rc, out, err = self.run_cmd(RECEIPT + [os.fsdecode(os.fsencode(self.home) + b"/\xff\xfe.json")],
+                                        unbuffered=unbuffered)
+            self.assertPlain(err)
+            self.assertEqual((rc, out), (2, b""))
+            self.assertIn(b"cannot read", err)
 
     def good_native(self):
         rc, out, err = self.run_cmd(NATIVE, data=REQUEST)
@@ -487,6 +489,33 @@ class Rows(unittest.TestCase):
                 "except SystemExit as stop:\n    sys.exit(40 + stop.code)\n")
         for args, rc in ((["--help"], 40), (["verify-receipt", "-h"], 40), (["bogus"], 42)):
             self.assertEqual(self.run_cmd(["-c", code, *args])[0], rc)
+
+    def test_t4_main_inside_python_writes_to_a_stream_without_a_buffer(self):
+        code = ("import contextlib, io, sys\nfrom telos_receipt.__main__ import main\nheld = io.StringIO()\n"
+                "with contextlib.redirect_stdout(held):\n    rc = main(sys.argv[1:])\n"
+                "sys.exit(40 + rc if held.getvalue().endswith('}\\n') else 1)\n")
+        self.assertEqual(self.run_cmd(["-c", code, "verify-receipt", self.good]), (40, b"", b""))
+
+    def test_y_unbuffered_output_is_the_same_bytes(self):
+        empty = os.path.join(self.home, "empty")
+        os.mkdir(empty)
+        for encoding in ("utf-8", "cp037"):
+            for args, data in ((RECEIPT + [self.good], None), (RECEIPT + [os.path.join(self.home, "missing")], None),
+                               (SESSION + [str(SAMPLE), "--record", empty], None), (NATIVE, REQUEST),
+                               (NATIVE, b'{"a":1,"a":2}'), (["-m", "telos_receipt", "--help"], None)):
+                with self.subTest(args=args, encoding=encoding):
+                    extra = {"PYTHONIOENCODING": encoding}
+                    buffered = self.run_cmd(args, data=data, extra=extra)
+                    self.assertTrue(buffered[1] + buffered[2])
+                    self.assertEqual(self.run_cmd(args, data=data, extra=extra, unbuffered=True), buffered)
+
+    def test_y2_main_called_twice_unbuffered_writes_both_answers(self):
+        code = "import sys\nfrom telos_receipt.__main__ import main\nsys.exit(40 + main(sys.argv[1:]) + main(sys.argv[1:]))\n"
+        once = self.run_cmd(RECEIPT + [self.good])
+        self.assertEqual((once[0], once[2]), (0, b""))
+        for unbuffered in (False, True):
+            self.assertEqual(self.run_cmd(["-c", code, "verify-receipt", self.good], unbuffered=unbuffered),
+                             (40, once[1] * 2, b""))
 
     def test_x_session_command_before_python_311_names_the_version(self):
         code = ("import runpy, sys\nsys.version_info = (3, 10, 0, 'final', 0)\nsys.argv = ['x', 'verify-session', sys.argv[1]]\n"

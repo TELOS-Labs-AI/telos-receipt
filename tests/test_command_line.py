@@ -880,6 +880,9 @@ def test_every_test_file_loads_on_a_system_that_is_not_posix(tmp_path):
             "os.name = 'other'\nsys.path.insert(0, %r)\n"
             "names = sorted(p.stem for p in Path(%r).glob('test_*.py'))\n"
             "for name in names:\n    importlib.import_module(name)\n"
+            "import test_command_line, test_no_traceback\n"
+            "assert test_command_line.posix.args[0] is True\n"
+            "assert test_no_traceback.posix(lambda: 0).__unittest_skip__ is True\n"
             "print(len(names))\n" % (str(ROOT / "tests"), str(ROOT / "tests")))
     result = run(["-c", code], tmp_path)
     assert (result.returncode, result.stderr) == (0, b""), result.stderr[-600:]
