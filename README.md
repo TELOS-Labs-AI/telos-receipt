@@ -264,6 +264,8 @@ On all three commands, help text or a result that cannot be written to standard 
 writable, or a full non-blocking pipe) gives exit 2 and the line `cannot write the result` on standard error. Exit 2 can
 leave the start of a line on standard output, cut off where the pipe or disk was full. A usage
 error exits 2, also when standard error cannot be written.
+These stream cases were run on macOS with CPython 3.10, 3.11, 3.12, 3.14 and 3.15. The 3.10 and 3.15 runs had no
+`cryptography`, so no native `PASS` was run there.
 An exit 1 with no result line (no JSON line, no session lines) is not a verdict. For example, if standard input,
 output or error is a folder, Python itself stops before any package code runs and exits 1, with a
 `Fatal Python error: init_sys_streams` message when standard error is not the folder. This was seen on macOS; a folder as input on Linux is untested.
