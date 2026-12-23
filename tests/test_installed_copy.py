@@ -41,4 +41,6 @@ def test_a_source_tree_left_in_place_would_be_loaded_instead(tmp_path):
     (tmp_path / "telos_receipt").mkdir()
     source = tmp_path / "telos_receipt" / "__init__.py"
     source.write_text("")
-    assert loaded(tmp_path, tmp_path) == source.resolve() != Path(telos_receipt.__file__).resolve()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    assert loaded(tmp_path, elsewhere) == source.resolve() != Path(telos_receipt.__file__).resolve()
