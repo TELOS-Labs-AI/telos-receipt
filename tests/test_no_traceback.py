@@ -608,11 +608,11 @@ class Rows(unittest.TestCase):
                         pass
                     self.assertEqual(lost, (2, b"", b"cannot write the result\n"))
 
-    def long_answer(self):
-        path = self.receipt_hash("long.json", json.dumps("h" * 20000))
+    def long_answer(self, size=20000):
+        path = self.receipt_hash("long%d.json" % size, json.dumps("h" * size))
         rc, out, err = self.run_cmd(RECEIPT + [path])
         self.assertEqual((rc, err), (1, b""))
-        self.assertGreater(len(out), 20000)
+        self.assertGreater(len(out), size)
         return RECEIPT + [path], out
 
     def assertCutOff(self, result, got, whole, started=True):
@@ -624,6 +624,7 @@ class Rows(unittest.TestCase):
     @posix
     def test_w2_answer_cut_off_by_a_nearly_full_pipe_exits_2(self):
         args, whole = self.long_answer()
+        longest, most = self.long_answer(200000)
         rc, line, err = self.run_cmd(RECEIPT + [self.good])
         self.assertEqual((rc, err), (0, b""))
         read, write = os.pipe()
@@ -638,12 +639,14 @@ class Rows(unittest.TestCase):
                     got += os.read(read, 65536)
             except BlockingIOError:
                 return got.lstrip(b"x")
-        for args, whole, code, room, unbuffered in ((args, whole, 1, 8192, False), (args, whole, 1, 8192, True),
+        for args, whole, code, room, unbuffered in ((longest, most, None, 8192, False), (longest, most, None, 8192, True),
+                                                    (args, whole, 1, 8192, False), (args, whole, 1, 8192, True),
                                                     (RECEIPT + [self.good], line, 0, 40, False),
                                                     (RECEIPT + [self.good], line, 0, 40, True)):
-            with self.subTest(room=room, unbuffered=unbuffered):
-                self.assertEqual(self.run_cmd(args, stdout=write, unbuffered=unbuffered), (code, b"", b""))
-                self.assertEqual(drained(), whole)
+            with self.subTest(answer=len(whole), room=room, unbuffered=unbuffered):
+                if code is not None:
+                    self.assertEqual(self.run_cmd(args, stdout=write, unbuffered=unbuffered), (code, b"", b""))
+                    self.assertEqual(drained(), whole)
                 for size in (65536, 1):
                     try:
                         while True:
