@@ -21,6 +21,11 @@ NEEDED = {
     "enough tests ran": "      - run: python tests/ran_enough.py results.xml\n",
     "checkout keeps line endings": "    steps:\n      - run: git config --global core.autocrlf false\n      - uses: actions/checkout@",
     "no credentials kept": "        with:\n          persist-credentials: false\n",
+    "independent checker at one commit": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n"
+        "          repository: TELOS-Labs-AI/telos-verify\n          ref: 1e54eb78aae47a05f52dd2053f6538897d40c68c\n"
+        "          path: telos-verify\n          persist-credentials: false\n      - uses: actions/setup-python@",
+    "source removed between install and tests": "[native,dev]'\n      - run: rm -r telos_receipt\n      - run: python -m pytest",
+    "tests find the independent checker": "--junitxml=results.xml\n        env:\n          TELOS_VERIFY: ${{ github.workspace }}/telos-verify\n",
     "one shell": "    defaults:\n      run:\n        shell: bash\n",
 }
 
@@ -28,7 +33,7 @@ NEEDED = {
 def problems(text):
     found = [name for name, line in NEEDED.items() if text.count(line) != 1]
     uses = re.findall(r"uses:(.*)", text)
-    if len(uses) != 2 or not all(re.fullmatch(r" actions/[a-z-]+@[0-9a-f]{40}", use) for use in uses):
+    if len(uses) != 3 or not all(re.fullmatch(r" actions/[a-z-]+@[0-9a-f]{40}", use) for use in uses):
         found.append("full-sha pins")
     if text.count("permissions:") != 1 or "write" in text:
         found.append("no other permission")
@@ -51,7 +56,20 @@ FAULTS = [
     ("checkout keeps line endings", "core.autocrlf false", "core.autocrlf true"),
     ("no credentials kept", "        with:\n          persist-credentials: false\n", ""),
     ("one shell", "    defaults:\n      run:\n        shell: bash\n", ""),
-    ("full-sha pins", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7"),
+    ("full-sha pins", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist",
+     "actions/checkout@v7\n        with:\n          persist"),
+    ("full-sha pins", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          repository",
+     "actions/checkout@v7\n        with:\n          repository"),
+    ("independent checker at one commit", "          repository: TELOS-Labs-AI/telos-verify\n", ""),
+    ("independent checker at one commit", "ref: 1e54eb78aae47a05f52dd2053f6538897d40c68c", "ref: main"),
+    ("independent checker at one commit", "ref: 1e54eb78aae47a05f52dd2053f6538897d40c68c", "ref: 1e54eb7"),
+    ("independent checker at one commit", "          path: telos-verify\n", ""),
+    ("independent checker at one commit", "telos-verify\n          persist-credentials: false\n", "telos-verify\n"),
+    ("source removed between install and tests", "      - run: rm -r telos_receipt\n", ""),
+    ("source removed between install and tests", "      - run: rm -r telos_receipt\n      - run: python -m pytest -rs --junitxml=results.xml\n",
+     "      - run: python -m pytest -rs --junitxml=results.xml\n      - run: rm -r telos_receipt\n"),
+    ("tests find the independent checker", "        env:\n          TELOS_VERIFY: ${{ github.workspace }}/telos-verify\n", ""),
+    ("tests find the independent checker", "TELOS_VERIFY:", "TELOS_VERIFIER:"),
     ("full-sha pins", "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", "6d4fd22"),
     ("nothing sent and nothing excused", "      - run: python -m pytest", "      - continue-on-error: true\n        run: python -m pytest"),
     ("no comments", "name: tests\n", "name: tests # all\n"),
@@ -68,16 +86,37 @@ def test_workflow_holds_and_one_fault_is_named(name, old, new):
 
 
 PASS = "<testcase/>"
+ROWS = {"test_cross_verifier": 110, "test_installed_copy": 3, "test_line_endings": 2}
 
 
-@pytest.mark.parametrize("version,least", [((3, 10), 300), ((3, 11), 500), ((3, 14), 500)])
-@pytest.mark.parametrize("extra,code", [(PASS, 0), ("", 1), ("<testcase><skipped/></testcase>", 1),
-                                        ("<testcase><failure/></testcase>", 1), ("<testcase><error/></testcase>", 1)])
-def test_a_run_that_skips_its_tests_is_not_enough(tmp_path, version, least, extra, code):
-    cases = PASS * (least - 1) + extra
+def named(module, inside=""):
+    return '<testcase classname="tests.%s">%s</testcase>' % (module, inside)
+
+
+def ran_enough(tmp_path, version, cases):
     (tmp_path / "results.xml").write_text("<testsuites><testsuite>%s</testsuite></testsuites>" % cases)
     child = ("import runpy, sys\nsys.version_info = %r\nsys.argv = ['ran_enough.py', 'results.xml']\n"
              "runpy.run_path(%r, run_name='__main__')\n" % ((*version, 0, "final", 0), str(ROOT / "tests" / "ran_enough.py")))
     result = subprocess.run([sys.executable, "-c", child], cwd=tmp_path, capture_output=True, timeout=60, check=False)
-    assert (result.returncode, result.stderr) == (code, b"")
-    assert result.stdout.decode().strip() == "%d tests passed, at least %d needed" % (least - 1 + (extra == PASS), least)
+    assert result.stderr == b""
+    return result.returncode, result.stdout.decode().splitlines()
+
+
+@pytest.mark.parametrize("version,least", [((3, 10), 510), ((3, 11), 680), ((3, 14), 680)])
+@pytest.mark.parametrize("extra,code", [(PASS, 0), ("", 1), ("<testcase><skipped/></testcase>", 1),
+                                        ("<testcase><failure/></testcase>", 1), ("<testcase><error/></testcase>", 1)])
+def test_a_run_that_skips_its_tests_is_not_enough(tmp_path, version, least, extra, code):
+    always = "".join(named(module) * count for module, count in ROWS.items())
+    cases = always + PASS * (least - 1 - sum(ROWS.values())) + extra
+    returned, printed = ran_enough(tmp_path, version, cases)
+    assert (returned, printed[0]) == (code, "%d tests passed, at least %d needed" % (least - 1 + (extra == PASS), least))
+
+
+@pytest.mark.parametrize("module", ROWS)
+@pytest.mark.parametrize("last,code", [(None, 0), ("", 1), ("<skipped/>", 1), ("<failure/>", 1)])
+def test_a_run_that_skips_a_needed_file_is_not_enough(tmp_path, module, last, code):
+    cases = PASS * 1000 + "".join(named(name) * count for name, count in ROWS.items() if name != module)
+    cases += named(module) * (ROWS[module] - 1) + (named(module) if last is None else last and named(module, last))
+    returned, printed = ran_enough(tmp_path, (3, 14), cases)
+    assert returned == code
+    assert "%s: %d passed, at least %d needed" % (module, ROWS[module] - (code == 1), ROWS[module]) in printed
