@@ -99,8 +99,13 @@ def _session(args):
     return code
 
 
+class _Parser(argparse.ArgumentParser):
+    def print_help(self, file=None):
+        raise SystemExit(_answer(self.format_help(), 0))
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="python -m telos_receipt",
         description="Check a receipt or a TES session download offline.",
         epilog="verify-receipt checks the payload hash only; telos-verify is the full receipt check.")
@@ -114,7 +119,12 @@ def main(argv=None):
     session.add_argument("file")
     session.add_argument("--record", metavar="DIR", help="folder holding the Record of Trust files")
     session.set_defaults(run=_session)
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit:
+        _write("stdout", "")
+        _write("stderr", "")
+        raise
     return args.run(args)
 
 
