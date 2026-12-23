@@ -4,7 +4,7 @@
 
 ## 0.1.5
 
-- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help text itself is unchanged.
+- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help of `verify-receipt` now also says that exit 2 can mean the result cannot be written; no other help text changes.
 
 - A usage error exits 2 when standard error, or standard output, is closed, a broken pipe or not writable. Before, it could exit 120, or 1 on Python 3.10.
 

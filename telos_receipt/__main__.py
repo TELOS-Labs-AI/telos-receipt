@@ -118,7 +118,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     receipt = commands.add_parser("verify-receipt", help="recompute a telos/0.1-unsigned receipt's payload hash; "
                                   "exit 0: match; exit 1: does not match, or is not a receipt; "
-                                  "exit 2: the file cannot be read")
+                                  "exit 2: the file cannot be read, or the result cannot be written")
     receipt.add_argument("file")
     receipt.set_defaults(run=_receipt)
     session = commands.add_parser("verify-session", help="check a TES session download; exit code as verify_session")
