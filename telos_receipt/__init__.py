@@ -37,7 +37,7 @@ from typing import Any
 
 from .session import verify_session
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 RECEIPT_VERSION = "telos/0.1-unsigned"
 SIGNING_STATUS = "unsigned_integrity_hash"

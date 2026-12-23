@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
+
 ROOT = Path(__file__).resolve().parent.parent
 SIGNED = Path(__file__).parent / "fixtures" / "signed-session"
 FIFTH = "trust/slh-dsa/witness-enrollment.json"
@@ -63,12 +65,14 @@ def bundle(tmp_path):
     return tmp_path
 
 
+@session_python
 def test_one_signature_example_needs_four_files(bundle):
     (bundle / "record-bundle" / FIFTH).unlink()
     result = run(example("# One-signature record"), bundle)
     assert result.returncode == 0 and "exit_code 0" in result.stdout, result.stderr
 
 
+@session_python
 def test_two_signature_example_reads_the_fifth_file(bundle):
     code = example("# Two-signature record")
     result = run(code, bundle)

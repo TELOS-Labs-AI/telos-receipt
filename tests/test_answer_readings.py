@@ -6,11 +6,14 @@ carry their question rows. Each refusal changes one thing in a session that pass
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from telos_receipt import verify_session
+
+pytestmark = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "two-transition-session.json"
 ANSWER = "ANSWER READINGS MATCH RECORDED ROWS"

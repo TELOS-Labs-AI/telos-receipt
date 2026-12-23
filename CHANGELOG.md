@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.5
+
+- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help text itself is unchanged.
+
+- A usage error exits 2 when standard error, or standard output, is closed, a broken pipe or not writable. Before, it could exit 120, or 1 on Python 3.10.
+
+- With unbuffered output, an answer that did not fit in a non-blocking pipe or on a full disk was lost or cut off without an error, and the command exited as if it had been read. It now exits 2; the start of the line can still be on standard output. A stream that a Python caller puts in place of standard output is written as before.
+
+- README: names what each command does when a standard stream fails, and that an exit 1 with no result line is not a verdict: for example, a folder given as standard input, output or error stops Python at start-up, before any package code runs.
+
+- Tests: the exact-output rows use the line ending of the system, and rows that need a POSIX system, or Python 3.11 for session checks, are skipped by name.
+
+- The stream cases were run on CPython 3.10, 3.11, 3.12, 3.14 and 3.15 on macOS; 3.15 had no cryptography package, so its native and session answers were `UNAVAILABLE`. Session checks need Python 3.11, so they are `UNAVAILABLE` on 3.10. No match or no-match answer changes.
+
 ## 0.1.4
 
 - Add `python -m telos_receipt` with `verify-receipt FILE` and `verify-session FILE [--record DIR]`. Each calls the existing function and prints its result. `verify-receipt` first refuses a repeated key or another `receipt_version`, before that call. What either function accepts or refuses is unchanged.

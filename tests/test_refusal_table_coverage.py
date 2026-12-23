@@ -57,7 +57,7 @@ ROW_CASES = {
 
 
 def _table_rows():
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     section = text.split("### What the builders refuse", 1)[1].split("\n## ", 1)[0]
     rows = []
     for line in section.splitlines():
@@ -130,7 +130,7 @@ def test_raises_column_names_exactly_the_classes_the_cases_raise():
         assert claimed, row
         seen = {_raised(b, c) for b, cases in ROW_CASES[row].items() for c in cases}
         assert seen == claimed, (row, raises, seen)
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     assert "A wrong type raises `TypeError`; a value outside the rule raises `ValueError`." not in text
 
 
@@ -143,7 +143,7 @@ def _message(builder, case):
 def test_every_mapped_refusal_message_starts_with_its_rows_check_id():
     rows = _table_rows()
     assert rows
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     for row, _applies, _raises in rows:
         line = next(ln for ln in text.splitlines() if ln.startswith(f"| {row} |"))
         ids = re.findall(r"TV-[A-Z0-9]+-\d{3}", line.split("|")[3])
@@ -177,6 +177,6 @@ def test_canonicalization_errors_carry_no_check_id_and_readme_says_so(builder, c
     with pytest.raises(exc) as info:
         call()
     assert "TV-" not in str(info.value)
-    text = " ".join(README.read_text().split())
+    text = " ".join(README.read_text(encoding="utf-8").split())
     assert "Both classes carry the verifier check id" not in text
     assert "carry no check id" in text

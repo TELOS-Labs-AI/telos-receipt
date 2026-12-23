@@ -2,6 +2,7 @@
 import base64
 import binascii
 import hashlib
+import io
 import json
 import re
 import sys
@@ -113,8 +114,12 @@ Exit 0 for PASS, 1 for FAIL, 2 for UNAVAILABLE.
 def _write(name, text):
     try:
         stream = getattr(sys, name)
-        stream.write(text)
-        stream.flush()
+        if stream is sys.__stdout__ and isinstance(getattr(stream, "buffer", None), io.RawIOBase):
+            with open(stream.fileno(), "w", encoding=stream.encoding, errors=stream.errors, closefd=False) as whole:
+                whole.write(text)
+        else:
+            stream.write(text)
+            stream.flush()
     except (AttributeError, OSError):
         setattr(sys, name, None)
         return False

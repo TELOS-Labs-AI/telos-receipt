@@ -2,8 +2,13 @@
 import base64
 import hashlib
 import json
+import sys
+
+import pytest
 
 import telos_receipt
+
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
 
 
 def unsigned_session():
@@ -19,6 +24,7 @@ def unsigned_session():
                        base64.b64encode(raw), b""))
 
 
+@session_python
 def test_session_reports_checks_and_coverage_separately():
     wire = unsigned_session()
     result = telos_receipt.verify_session(wire)
@@ -42,6 +48,7 @@ def test_session_reports_checks_and_coverage_separately():
     assert oversized["checks"] == {}
 
 
+@session_python
 def test_checker_pin_precedes_execution(tmp_path, monkeypatch):
     from telos_receipt import session
 
@@ -59,9 +66,8 @@ def test_checker_pin_precedes_execution(tmp_path, monkeypatch):
             path.unlink()
 
 
+@session_python
 def test_session_python_floor_preserves_base_receipts(monkeypatch):
-    import sys
-
     wire = unsigned_session()
     assert telos_receipt.verify_session(wire)["exit_code"] == 3
     with monkeypatch.context() as patch:
@@ -72,6 +78,7 @@ def test_session_python_floor_preserves_base_receipts(monkeypatch):
     assert (result["exit_code"], result["reason"]) == (2, "USAGE OR PYTHON VERSION")
 
 
+@session_python
 def test_companion_pin_beside_valid_pair(tmp_path, monkeypatch):
     from telos_receipt import session
 

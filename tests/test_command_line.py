@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
+
 ROOT = Path(__file__).resolve().parent.parent
 posix = pytest.mark.skipif(os.name != "posix", reason="needs a POSIX system")
 
@@ -14,6 +16,10 @@ posix = pytest.mark.skipif(os.name != "posix", reason="needs a POSIX system")
 def run(args, cwd, **kw):
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     return subprocess.run([sys.executable, *args], cwd=cwd, env=env, capture_output=True, timeout=60, **kw)
+
+
+def shown(text):
+    return text.replace("\n", os.linesep).encode()
 
 
 def test_package_help_names_both_commands(tmp_path):
@@ -108,7 +114,7 @@ def assert_checked(result, wire, files):
     expected = direct(wire, files)
     assert result.stderr == b""
     assert result.returncode == expected["exit_code"]
-    assert result.stdout == "".join(line + "\n" for line in expected["lines"]).encode()
+    assert result.stdout == shown("".join(line + "\n" for line in expected["lines"]))
 
 
 def record_files(record):
@@ -120,6 +126,7 @@ def assert_passes(tmp_path, record):
     assert (good.returncode, first_line(good.stdout), good.stderr) == (0, FIRST, b"")
 
 
+@session_python
 def test_verify_session_runs_with_and_without_record(tmp_path):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -146,6 +153,7 @@ def test_verify_receipt_prints_the_result_first(tmp_path):
     assert bad.returncode == 1 and json.loads(first_line(bad.stdout))["match"] is False
 
 
+@session_python
 def test_session_file_over_wire_limit_is_too_large(tmp_path):
     assert_passes(tmp_path, record_copy(tmp_path))
     (tmp_path / "big.txt").write_bytes(SAMPLE.read_bytes().ljust(WIRE_LIMIT + 1, b"x"))
@@ -166,6 +174,7 @@ def test_receipt_file_over_wire_limit_is_too_large(tmp_path):
 
 @pytest.mark.parametrize("name", RECORD)
 @pytest.mark.parametrize("size", [FILE_LIMIT, FILE_LIMIT + 1, 2 * FILE_LIMIT])
+@session_python
 def test_record_file_at_or_over_file_limit_gives_the_checker_answer(tmp_path, name, size):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -176,6 +185,7 @@ def test_record_file_at_or_over_file_limit_gives_the_checker_answer(tmp_path, na
 
 @pytest.mark.parametrize("name", RECORD)
 @posix
+@session_python
 def test_unreadable_record_file_exits_2_with_one_line(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -201,6 +211,7 @@ def test_unreadable_missing_or_folder_input_exits_2_with_one_line(tmp_path, comm
 
 @pytest.mark.parametrize("name", RECORD)
 @posix
+@session_python
 def test_record_name_that_is_a_folder_exits_2(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -209,6 +220,7 @@ def test_record_name_that_is_a_folder_exits_2(tmp_path, name):
     assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", str(record)), name.encode(), b"not a file")
 
 
+@session_python
 def test_record_that_is_not_a_folder_exits_2(tmp_path):
     assert_passes(tmp_path, record_copy(tmp_path))
     (tmp_path / "plain").write_bytes(b"x")
@@ -217,6 +229,7 @@ def test_record_that_is_not_a_folder_exits_2(tmp_path):
 
 
 @pytest.mark.parametrize("name", RECORD)
+@session_python
 def test_missing_or_empty_record_file_reaches_the_checker(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -232,6 +245,7 @@ def test_empty_session_file_reaches_the_checker(tmp_path):
 
 @pytest.mark.parametrize("folder", ["", "entries", "entries/commissioning", "trust/slh-dsa"])
 @posix
+@session_python
 def test_unreadable_record_folder_exits_2_with_one_line(tmp_path, folder):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -252,6 +266,7 @@ def test_empty_receipt_file_reaches_the_checker(tmp_path):
 
 
 @pytest.mark.parametrize("name", RECORD)
+@session_python
 def test_missing_record_file_is_named_beside_the_checker_lines(tmp_path, name):
     from telos_receipt.session import verify_session as direct
     record = record_copy(tmp_path)
@@ -260,13 +275,14 @@ def test_missing_record_file_is_named_beside_the_checker_lines(tmp_path, name):
     result = verify_session(tmp_path, str(SAMPLE), "--record", str(record))
     expected = direct(SAMPLE.read_bytes(), record_files(record))
     assert result.returncode == expected["exit_code"]
-    assert result.stdout == "".join(line + "\n" for line in expected["lines"]).encode()
+    assert result.stdout == shown("".join(line + "\n" for line in expected["lines"]))
     if expected["reason"] == "IO":
         assert result.stderr.splitlines() == [b"not found: " + str(record / name).encode()]
     else:
         assert result.stderr == b""
 
 
+@session_python
 def test_every_missing_record_file_is_named(tmp_path):
     record = record_copy(tmp_path)
     for name in RECORD[1:4]:
@@ -296,6 +312,7 @@ def test_named_pipe_with_no_writer_as_the_file_exits_2_without_waiting(tmp_path,
 
 @pytest.mark.parametrize("name", RECORD)
 @posix
+@session_python
 def test_named_pipe_with_no_writer_as_a_record_file_exits_2_without_waiting(tmp_path, name):
     record = record_copy(tmp_path)
     assert_passes(tmp_path, record)
@@ -419,7 +436,7 @@ def stand_in(cwd, prelude, args):
     return run(["-c", code], cwd)
 
 
-NO_NONBLOCK = "del os.O_NONBLOCK\n"
+NO_NONBLOCK = "vars(os).pop('O_NONBLOCK', None)\n"
 
 
 def receipt_and_session_inputs(tmp_path):
@@ -497,7 +514,7 @@ def test_receipt_of_another_version_exits_1_beside_the_good_one(tmp_path, name):
     (tmp_path / "other.json").write_text(json.dumps(rows[name]))
     first = verify_receipt(tmp_path, "good.json")
     assert (first.returncode, first.stderr) == (0, b"")
-    assert first.stdout == (json.dumps(direct(good), sort_keys=True, separators=(",", ":")) + "\n").encode()
+    assert first.stdout == shown(json.dumps(direct(good), sort_keys=True, separators=(",", ":")) + "\n")
     assert direct(rows[name])["match"] is True
     result = verify_receipt(tmp_path, "other.json")
     assert (result.returncode, result.stderr, result.stdout.count(b"\n")) == (1, b"", 1), result.stdout
@@ -589,7 +606,7 @@ def test_two_repeated_keys_in_a_native_request_name_the_first(tmp_path):
     assert (first.returncode, first.stderr) == (0, b"")
     result = run(["-m", "telos_receipt.native"], tmp_path, input=b'{"x": 1, "x": 2, "y": 1, "y": 2}')
     assert result.returncode == 2 and json.loads(result.stdout)["problems"] == ["REPEATED_KEY"]
-    assert result.stderr == b'repeated key: "x"\n'
+    assert result.stderr == shown('repeated key: "x"\n')
 
 
 def test_refusal_ends_its_line(tmp_path):
@@ -657,6 +674,7 @@ def test_this_file_loads_where_there_is_no_pty_module(tmp_path):
 
 
 @posix
+@session_python
 def test_record_inside_a_closed_folder_exits_2_with_one_line(tmp_path):
     (tmp_path / "shut").mkdir()
     record = record_copy(tmp_path / "shut")
@@ -670,6 +688,7 @@ def test_record_inside_a_closed_folder_exits_2_with_one_line(tmp_path):
 
 
 @posix
+@session_python
 def test_record_name_that_is_too_long_exits_2_with_one_line(tmp_path):
     assert_passes(tmp_path, record_copy(tmp_path))
     assert_refused(verify_session(tmp_path, str(SAMPLE), "--record", "x" * 300), b"x" * 300)
@@ -738,7 +757,7 @@ def test_stated_hash_that_json_cannot_carry_still_gives_strict_json(tmp_path, st
     text = {"receipt_version": "telos/0.1-unsigned", "payload": {"v": 1}, "integrity_hash": "sha256:XYZ"}
     twin = receipt_with_hash(tmp_path, b'"sha256:XYZ"')
     assert (twin.returncode, twin.stderr) == (1, b"")
-    assert twin.stdout == (json.dumps(direct(text), sort_keys=True, separators=(",", ":")) + "\n").encode()
+    assert twin.stdout == shown(json.dumps(direct(text), sort_keys=True, separators=(",", ":")) + "\n")
     result = receipt_with_hash(tmp_path, stated, payload)
     assert (result.returncode, result.stderr) == (1, b"")
     line = strict_json(result.stdout)
@@ -779,6 +798,7 @@ def answering(tmp_path):
 
 @posix
 @pytest.mark.parametrize("how", ["closed", "read-only", "no reader"])
+@session_python
 def test_answer_that_cannot_be_written_exits_2_with_one_line(tmp_path, how):
     for args in answering(tmp_path):
         with open(tmp_path / "request.json", "rb") as request:
@@ -798,6 +818,7 @@ def test_answer_that_cannot_be_written_exits_2_with_one_line(tmp_path, how):
 
 
 @posix
+@session_python
 def test_refusal_keeps_its_exit_code_when_standard_error_is_closed(tmp_path):
     assert_good_receipt_exits_0(tmp_path)
     record = record_copy(tmp_path)
@@ -816,4 +837,64 @@ def test_native_prints_its_keys_in_order(tmp_path):
         result = run(["-m", "telos_receipt.native"], tmp_path, input=sent)
         answer = json.loads(result.stdout)
         assert answer["status"] == status
-        assert result.stdout == (json.dumps(answer, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        assert result.stdout == shown(json.dumps(answer, sort_keys=True, separators=(",", ":")) + "\n")
+
+
+EXACT = [("stdout", test_empty_session_file_reaches_the_checker, ()),
+         pytest.param("stdout", test_missing_record_file_is_named_beside_the_checker_lines, (RECORD[0],),
+                      marks=session_python),
+         ("stdout", test_receipt_of_another_version_exits_1_beside_the_good_one, ("number",)),
+         ("stderr", test_two_repeated_keys_in_a_native_request_name_the_first, ()),
+         ("stdout", test_stated_hash_that_json_cannot_carry_still_gives_strict_json, (b"NaN", b'{"v":1}')),
+         ("stdout", test_native_prints_its_keys_in_order, ())]
+
+
+def printing(newline, stream="stdout", extra="", start=run):
+    code = ("import runpy, sys\nsys.argv = sys.argv[1:]\nfor s in (sys.stdout, sys.stderr):\n"
+            "    s.reconfigure(newline=%r)\ntry:\n    runpy.run_module(sys.argv[0], run_name='__main__')\n"
+            "finally:\n    sys.%s.write(%r)\n" % (newline, stream, extra))
+    return lambda args, cwd, **kw: start(["-c", code, *args[1:]], cwd, **kw)
+
+
+@pytest.mark.parametrize("stream,row,args", EXACT, ids=lambda v: getattr(v, "__name__", None))
+def test_exact_output_rows_hold_for_the_line_ending_of_the_system(tmp_path, monkeypatch, stream, row, args):
+    here = sys.modules[__name__]
+    for system, other in (("\r\n", "\n"), ("\n", "\r\n")):
+        for newline, extra in ((system, ""), (other, ""), (system, "\n")):
+            folder = tmp_path / str(len(list(tmp_path.iterdir())))
+            folder.mkdir()
+            with monkeypatch.context() as m:
+                m.setattr(os, "linesep", system)
+                m.setattr(here, "run", printing(newline, stream, extra))
+                if (newline, extra) == (system, ""):
+                    row(folder, *args)
+                else:
+                    with pytest.raises(AssertionError):
+                        row(folder, *args)
+
+
+@pytest.mark.skipif("os.name == 'nt'", reason="Windows itself shows that the files load")
+def test_every_test_file_loads_on_a_system_that_is_not_posix(tmp_path):
+    code = ("import importlib, os, sys\nfrom pathlib import Path\nimport pytest\n"
+            "for name in ('pty', 'tty', 'termios', 'fcntl', 'resource', 'pwd', 'grp'):\n    sys.modules[name] = None\n"
+            "for name in ('mkfifo', 'O_NONBLOCK', 'openpty', 'fork', 'getuid'):\n    vars(os).pop(name, None)\n"
+            "os.name = 'other'\nsys.path.insert(0, %r)\n"
+            "names = sorted(p.stem for p in Path(%r).glob('test_*.py'))\n"
+            "for name in names:\n    importlib.import_module(name)\n"
+            "import test_command_line, test_no_traceback\n"
+            "assert test_command_line.posix.args[0] is True\n"
+            "assert test_no_traceback.posix(lambda: 0).__unittest_skip__ is True\n"
+            "print(len(names))\n" % (str(ROOT / "tests"), str(ROOT / "tests")))
+    result = run(["-c", code], tmp_path)
+    assert (result.returncode, result.stderr) == (0, b""), result.stderr[-600:]
+    assert int(result.stdout) == len(list((ROOT / "tests").glob("test_*.py"))) > 10
+
+
+@pytest.mark.parametrize("name,skipped", [("nt", True), ("posix", False)])
+def test_the_row_for_other_systems_is_skipped_on_windows_only(monkeypatch, name, skipped):
+    mark, = [m for m in getattr(test_every_test_file_loads_on_a_system_that_is_not_posix, "pytestmark", [])
+             if m.name == "skipif"]
+    with monkeypatch.context() as m:
+        m.setattr(os, "name", name)
+        taken = eval(mark.args[0], {"os": os})
+    assert taken is skipped

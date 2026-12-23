@@ -9,11 +9,14 @@ Rows 22 and later carry two signatures.
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from telos_receipt import session, verify_session
+
+session_python = pytest.mark.skipif(sys.version_info < (3, 11), reason="session checks need Python 3.11")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "two-transition-session.json"
 ANSWER = "ANSWER READINGS MATCH RECORDED ROWS"
@@ -62,6 +65,7 @@ def refused(result, reason):
     assert (result["exit_code"], result["reason"]) == (1, reason), result["lines"]
 
 
+@session_python
 def test_session_after_the_second_amendment_verifies(record):
     """This download holds no answer reading, so only the chain is under test."""
     result = record.check([*record.rows[:3], record.plain_row], record.plain_session)
@@ -71,6 +75,7 @@ def test_session_after_the_second_amendment_verifies(record):
                for line in result["lines"])
 
 
+@session_python
 def test_attested_direct_turn_answer_reading_verifies(record):
     turn = json.loads(record.session)["turns"][0]
     assert turn["answer_reading"]["availability"] == "available" and turn["pointer"] is None
@@ -86,6 +91,7 @@ def test_published_pins_hold_both_amendments_in_order():
     assert pins[1]["row_hash"] == "136d16b69154a3719f09e339a6d9ef86b523b2c7258ccb22d0c6fb3bcabc1246"
 
 
+@session_python
 def test_decision_uses_the_site_named_by_the_amendment_in_force(record):
     sites = [record.rows[i]["maker_evidence"]["authorization_receipt"]["rp_id"] for i in (0, 2)]
     assert sites == ["first.example", "second.example"]
@@ -98,6 +104,7 @@ def test_decision_uses_the_site_named_by_the_amendment_in_force(record):
     lambda t: t[1:],
     lambda t: [t[0], {**t[1], "row_hash": None}],
 ], ids=["second-missing", "first-missing", "second-pending"])
+@session_python
 def test_session_needs_both_amendments_pinned(record, pins):
     accepted(record.check())
     record.trust["transitions"] = pins(record.trust["transitions"])
@@ -134,6 +141,7 @@ def flip_slh_dsa(record):
     (lambda r: r.rows[2]["signature_envelope"].pop("alg"), "PQ_MISSING"),
     (lambda r: r.rows[2].update(schema_version="telos.lineage.pa_amendment/0.1"), "PQ_VERSION"),
 ], ids=["edited", "not-pinned", "ed25519", "slh-dsa", "one-signature", "extra-field", "missing-field", "version"])
+@session_python
 def test_changed_second_amendment_is_refused_with_its_reason(record, change, reason):
     accepted(record.check())
     change(record)
@@ -207,6 +215,7 @@ def rechain(record):
     record.trust["transitions"][1]["row_hash"] = rows[2]["this_hash"]
 
 
+@session_python
 def test_each_session_row_names_the_purpose_in_force(record):
     accepted(record.check(record.rows[:4]))
     record.rows[1]["timestamp"] = "2026-12-20T10:00:01Z"
@@ -217,6 +226,7 @@ def test_each_session_row_names_the_purpose_in_force(record):
     refused(record.check(record.rows[:4]), "HEAD_MISMATCH")
 
 
+@session_python
 def test_first_amendment_must_replace_the_published_purpose(record):
     accepted(record.check())
     record.trust["transitions"][0]["predecessor_pa"] = OTHER
