@@ -51,6 +51,14 @@ def test_changed_copy_differs_from_the_saved_receipt_by_one_number(saved):
     assert changed == receipt
 
 
+def test_the_readme_promises_what_every_telos_verify_version_says_of_an_unsigned_receipt(saved):
+    line, = [x for x in (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+             if x.startswith("python3 telos-verify/telos_verify.py receipt.json")]
+    assert line.split("#")[1] == " the recorded hash matches; there is no signature to check"
+    said = cli(saved / "receipt.json").stdout
+    assert "each recorded hash matches canonical JSON of its supplied payload" in said and "carry no signature" in said
+
+
 def test_independent_verifier_accepts_the_saved_receipt_and_refuses_the_changed_copy(saved):
     assert cli(saved / "receipt.json").returncode == 0
     refused = cli(saved / "changed.json")

@@ -8,6 +8,8 @@
 
 - The help of `verify-receipt` now says that exit 2 can also mean `the file cannot be read, or the result cannot be written`. No other help text changes, and no match or no-match answer changes.
 
+- README: the example with telos-verify names what it finds in an unsigned receipt, and no exit code for it.
+
 - Tests: the job on GitHub tests the installed package instead of the source folder and compares 110 results with telos-verify. One skipped row in those tests, or in the tests of the installed files and of line endings, makes the job red.
 
 - `.gitattributes` keeps the committed bytes on every system. A checkout that converts line endings changed the two bundled checkers, which are pinned by hash, and every session check then answered `UNAVAILABLE`.
