@@ -120,3 +120,13 @@ def test_a_run_that_skips_a_needed_file_is_not_enough(tmp_path, module, last, co
     returned, printed = ran_enough(tmp_path, (3, 14), cases)
     assert returned == code
     assert "%s: %d passed, at least %d needed" % (module, ROWS[module] - (code == 1), ROWS[module]) in printed
+
+
+@pytest.mark.parametrize("module", [*ROWS, "test_other"])
+@pytest.mark.parametrize("result", ["skipped", "failure", "error"])
+def test_one_more_row_that_did_not_pass_in_a_needed_file_is_red(tmp_path, module, result):
+    cases = PASS * 1000 + "".join(named(name) * count for name, count in ROWS.items())
+    assert ran_enough(tmp_path, (3, 14), cases)[0] == 0
+    returned, printed = ran_enough(tmp_path, (3, 14), cases + named(module, "<%s/>" % result))
+    assert returned == (module in ROWS)
+    assert ("%s: 1 did not pass" % module in printed) is (module in ROWS)

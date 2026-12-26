@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+## 0.1.6
+
+- 0.1.3, 0.1.4 and 0.1.5 were not uploaded to PyPI. An upgrade from 0.1.2 also brings the changes listed under those versions.
+
+- The help of `verify-receipt` now says that exit 2 can also mean `the file cannot be read, or the result cannot be written`. No other help text changes, and no match or no-match answer changes.
+
+- Tests: the job on GitHub tests the installed package instead of the source folder and compares 110 results with telos-verify. One skipped row in those tests, or in the tests of the installed files and of line endings, makes the job red.
+
+- `.gitattributes` keeps the committed bytes on every system. A checkout that converts line endings changed the two bundled checkers, which are pinned by hash, and every session check then answered `UNAVAILABLE`.
+
 ## 0.1.5
 
-- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help of `verify-receipt` now also says that exit 2 can mean the result cannot be written; no other help text changes.
+- Help text for every command exits 2 with one line on standard error when it cannot be written: standard output closed, a broken pipe, not writable, or a full non-blocking pipe. Before, the help of the package command and of its two subcommands could exit 0 or 120 there. The help text itself is unchanged.
 
 - A usage error exits 2 when standard error, or standard output, is closed, a broken pipe or not writable. Before, it could exit 120, or 1 on Python 3.10.
 
