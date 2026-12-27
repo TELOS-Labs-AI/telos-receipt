@@ -16,6 +16,7 @@ NEEDED = {
     "time limit": "    timeout-minutes: 10\n",
     "read-only": "\npermissions:\n  contents: read\n\n",
     "triggers": "\non:\n  push:\n  pull_request:\n\n",
+    "installed without extras first": "      - run: python tests/plain_install.py\n      - run: python -m pip install",
     "extras": "      - run: python -m pip install '.[native,dev]'\n",
     "suite": "      - run: python -m pytest -rs --junitxml=results.xml\n",
     "enough tests ran": "      - run: python tests/ran_enough.py results.xml\n",
@@ -50,7 +51,12 @@ FAULTS = [
     ("uses the matrix version", "${{ matrix.python }}", "'3.12'"), ("every job finishes", "fail-fast: false", "fail-fast: true"),
     ("time limit", "timeout-minutes: 10", "timeout-minutes: 100"), ("read-only", "contents: read", "contents: write"),
     ("no other permission", "    timeout-minutes", "    permissions:\n      contents: read\n    timeout-minutes"),
-    ("triggers", "  pull_request:\n", ""), ("extras", "[native,dev]", "[dev]"), ("suite", "pytest -rs", "pytest"),
+    ("triggers", "  pull_request:\n", ""), ("extras", "[native,dev]", "[dev]"),
+    ("installed without extras first", "      - run: python tests/plain_install.py\n", ""),
+    ("installed without extras first", "      - run: python tests/plain_install.py\n      - run: python -m pip install '.[native,dev]'\n",
+     "      - run: python -m pip install '.[native,dev]'\n      - run: python tests/plain_install.py\n"),
+    ("installed without extras first", "tests/plain_install.py", "tests/plain_install.py || true"),
+    ("suite", "pytest -rs", "pytest"),
     ("enough tests ran", "      - run: python tests/ran_enough.py results.xml\n", ""),
     ("checkout keeps line endings", "      - run: git config --global core.autocrlf false\n", ""),
     ("checkout keeps line endings", "core.autocrlf false", "core.autocrlf true"),
@@ -85,12 +91,15 @@ def test_workflow_holds_and_one_fault_is_named(name, old, new):
     assert name in problems(text.replace(old, new))
 
 
-PASS = "<testcase/>"
-ROWS = {"test_cross_verifier": 110, "test_installed_copy": 3, "test_line_endings": 2}
+ROWS = {"test_cross_verifier": 110, "test_installed_copy": 3, "test_line_endings": 2, "test_workflow": 85}
 
 
-def named(module, inside=""):
-    return '<testcase classname="tests.%s">%s</testcase>' % (module, inside)
+def rows(module, count, inside="", start=0):
+    return "".join('<testcase classname="tests.%s" name="row%d">%s</testcase>' % (module, start + n, inside) for n in range(count))
+
+
+def every(besides=""):
+    return "".join(rows(module, count) for module, count in ROWS.items() if module != besides)
 
 
 def ran_enough(tmp_path, version, cases):
@@ -103,30 +112,38 @@ def ran_enough(tmp_path, version, cases):
 
 
 @pytest.mark.parametrize("version,least", [((3, 10), 510), ((3, 11), 680), ((3, 14), 680)])
-@pytest.mark.parametrize("extra,code", [(PASS, 0), ("", 1), ("<testcase><skipped/></testcase>", 1),
-                                        ("<testcase><failure/></testcase>", 1), ("<testcase><error/></testcase>", 1)])
-def test_a_run_that_skips_its_tests_is_not_enough(tmp_path, version, least, extra, code):
-    always = "".join(named(module) * count for module, count in ROWS.items())
-    cases = always + PASS * (least - 1 - sum(ROWS.values())) + extra
+@pytest.mark.parametrize("last,code", [("", 0), (None, 1), ("<skipped/>", 1), ("<failure/>", 1), ("<error/>", 1)])
+def test_a_run_that_skips_its_tests_is_not_enough(tmp_path, version, least, last, code):
+    count = least - 1 - sum(ROWS.values())
+    cases = every() + rows("test_other", count) + ("" if last is None else rows("test_other", 1, last, count))
     returned, printed = ran_enough(tmp_path, version, cases)
-    assert (returned, printed[0]) == (code, "%d tests passed, at least %d needed" % (least - 1 + (extra == PASS), least))
+    assert (returned, printed[0]) == (code, "%d tests passed, at least %d needed" % (least - code, least))
 
 
 @pytest.mark.parametrize("module", ROWS)
-@pytest.mark.parametrize("last,code", [(None, 0), ("", 1), ("<skipped/>", 1), ("<failure/>", 1)])
+@pytest.mark.parametrize("last,code", [("", 0), (None, 1), ("<skipped/>", 1), ("<failure/>", 1)])
 def test_a_run_that_skips_a_needed_file_is_not_enough(tmp_path, module, last, code):
-    cases = PASS * 1000 + "".join(named(name) * count for name, count in ROWS.items() if name != module)
-    cases += named(module) * (ROWS[module] - 1) + (named(module) if last is None else last and named(module, last))
+    count = ROWS[module] - 1
+    cases = every(module) + rows("test_other", 1000) + rows(module, count) + ("" if last is None else rows(module, 1, last, count))
     returned, printed = ran_enough(tmp_path, (3, 14), cases)
     assert returned == code
-    assert "%s: %d passed, at least %d needed" % (module, ROWS[module] - (code == 1), ROWS[module]) in printed
+    assert "%s: %d passed, at least %d needed" % (module, ROWS[module] - code, ROWS[module]) in printed
 
 
 @pytest.mark.parametrize("module", [*ROWS, "test_other"])
 @pytest.mark.parametrize("result", ["skipped", "failure", "error"])
 def test_one_more_row_that_did_not_pass_in_a_needed_file_is_red(tmp_path, module, result):
-    cases = PASS * 1000 + "".join(named(name) * count for name, count in ROWS.items())
+    cases = every() + rows("test_other", 1000)
     assert ran_enough(tmp_path, (3, 14), cases)[0] == 0
-    returned, printed = ran_enough(tmp_path, (3, 14), cases + named(module, "<%s/>" % result))
+    returned, printed = ran_enough(tmp_path, (3, 14), cases + rows(module, 1, "<%s/>" % result, 5000))
     assert returned == (module in ROWS)
     assert ("%s: 1 did not pass" % module in printed) is (module in ROWS)
+
+
+@pytest.mark.parametrize("module", [*ROWS, "test_other"])
+def test_a_row_that_stands_twice_is_red_and_counts_once(tmp_path, module):
+    cases = every() + rows("test_other", 1000)
+    returned, printed = ran_enough(tmp_path, (3, 14), cases)
+    assert (returned, printed[-1]) == (0, "0 rows stand twice")
+    again, twice = ran_enough(tmp_path, (3, 14), cases + rows(module, 1))
+    assert (again, twice) == (1, [*printed[:-1], "1 rows stand twice"])

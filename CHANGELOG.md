@@ -6,13 +6,13 @@
 
 - 0.1.3, 0.1.4 and 0.1.5 were not uploaded to PyPI. An upgrade from 0.1.2 also brings the changes listed under those versions.
 
-- The help of `verify-receipt` now says that exit 2 can also mean `the file cannot be read, or the result cannot be written`. No other help text changes, and no match or no-match answer changes.
+- `python -m telos_receipt --help` now says that exit 2 of `verify-receipt` can also mean `the file cannot be read, or the result cannot be written`. No other help text changes, and no match or no-match answer changes.
 
 - README: the example with telos-verify names what it finds in an unsigned receipt, and no exit code for it.
 
-- Tests: the job on GitHub tests the installed package instead of the source folder and compares 110 results with telos-verify. One skipped row in those tests, or in the tests of the installed files and of line endings, makes the job red.
+- Tests: the job on GitHub first installs the package without extras, runs the README's envelope check there, and is red if any other package came with it. It then tests the installed package instead of the source folder and compares 110 results with telos-verify. One skipped or missing row in those tests, or in the tests of the installed files, of line endings and of the job itself, makes the job red.
 
-- `.gitattributes` keeps the committed bytes on every system. A checkout that converts line endings changed the two bundled checkers, which are pinned by hash, and every session check then answered `UNAVAILABLE`.
+- `.gitattributes` turns off Git's line-ending conversion for this repository. With `core.autocrlf=true` and no such file, a checkout changed the two bundled checkers, which are pinned by hash, and session checks then answered `UNAVAILABLE`. Attributes that a user sets in `.git/info/attributes` still come first.
 
 ## 0.1.5
 
