@@ -430,6 +430,11 @@ def test_help_says_what_exit_1_means(tmp_path):
     assert "exit 1: does not match, or is not a receipt" in " ".join(result.stdout.decode().split())
 
 
+def test_help_says_both_meanings_of_exit_2(tmp_path):
+    result = run(["-m", "telos_receipt", "--help"], tmp_path)
+    assert "exit 2: the file cannot be read, or the result cannot be written verify-session" in " ".join(result.stdout.decode().split())
+
+
 def stand_in(cwd, prelude, args):
     code = "import os, runpy, sys\n" + prelude + "sys.argv = ['telos_receipt'] + %r\n" % (args,)
     code += "runpy.run_module('telos_receipt', run_name='__main__')\n"

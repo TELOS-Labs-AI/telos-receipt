@@ -277,7 +277,7 @@ To check both files with the independent verifier:
 
 ```bash
 git clone https://github.com/TELOS-Labs-AI/telos-verify.git
-python3 telos-verify/telos_verify.py receipt.json   # exit 0: VERIFIED (unsigned integrity only)
+python3 telos-verify/telos_verify.py receipt.json   # the recorded hash matches; there is no signature to check
 python3 telos-verify/telos_verify.py changed.json   # exit 1: FAIL [TV-HASH-004]
 ```
 
@@ -313,7 +313,7 @@ telos-verify across files, not here.
 `TELOS_VERIFY` to a telos-verify checkout; without it those tests are skipped). For
 each row, and for each builder the row applies to, at least one input is refused by
 the builder, and the same receipt assembled by hand fails the CLI (exit 1 or 2).
-Valid receipts built in the same tests pass it (exit 0). The cases are a selection
+For valid receipts built in the same tests the CLI finds that the recorded hash matches. The cases are a selection
 of inputs per row, not every possible input.
 
 The "Raises" column gives the exception for each row. Wrong types mostly raise

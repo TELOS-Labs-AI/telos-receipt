@@ -24,9 +24,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TELOS-Labs-AI/telos-verify
+          ref: 1e54eb78aae47a05f52dd2053f6538897d40c68c
+          path: telos-verify
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python }}
+      - run: python tests/plain_install.py
       - run: python -m pip install '.[native,dev]'
+      - run: rm -r telos_receipt
       - run: python -m pytest -rs --junitxml=results.xml
+        env:
+          TELOS_VERIFY: ${{ github.workspace }}/telos-verify
       - run: python tests/ran_enough.py results.xml

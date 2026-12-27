@@ -57,6 +57,18 @@ def test_encoded_size_cap():
     refused({**request(), "receipts_base64": "A" * 1398105}, "INPUT_TOO_LARGE")
 
 
+def test_a_request_at_both_size_caps_passes_and_one_more_is_refused():
+    first, rows, previous = request()["start_previous"], [], None
+    for _ in range(16):
+        line = serialize(row(previous or first))
+        previous = json.loads(line)["receipt_hash"]
+        rows.append(line[:-1] + b" " * (65536 - len(line)) + b"\n")
+    full = carrier(b"".join(rows))
+    assert len(full["receipts_base64"]) == 1398104
+    assert telos_receipt.verify_native_receipts(full)["status"] == "PASS"
+    refused({**full, "receipts_base64": full["receipts_base64"] + "="}, "INPUT_TOO_LARGE")
+
+
 def test_native_total_byte_cap():
     raw = base64.b64decode(request()["receipts_base64"])
     refused(carrier(raw + b" " * (1048577 - len(raw))), "INPUT_TOO_LARGE")
